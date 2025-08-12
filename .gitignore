@@ -80,6 +80,7 @@ target/
 
 # exclude data from source control by default
 data/raw/
+data/preprocessed/
 !data/raw.dvc
 
 # Mac OS-specific storage files
