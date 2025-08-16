@@ -24,7 +24,7 @@ RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords
 COPY . /app
 
 # Dossiers montés depuis l’hôte
-VOLUME ["/app/data", "/app/artifacts"]
+VOLUME ["/app/data", "/app/artifacts", "/app/models"]
 
 # Variables utiles (surchargées au run si besoin)
 ENV RAW_DIR="data/raw" \
