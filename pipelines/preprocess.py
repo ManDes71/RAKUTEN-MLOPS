@@ -1,6 +1,6 @@
 import os
 import shutil
-import pickle
+import pickle, argparse
 import json
 import subprocess
 from pathlib import Path
@@ -15,16 +15,14 @@ PREPROC_DIR = os.environ.get("PREPROC_DIR", "data/preprocessed")
 ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", "artifacts")
 
 
-def ensure_dirs():
-    # partie check_structure: créer d'avance les dossiers vides
+def ensure_dirs(clean_preproc: bool = False):
+    """Crée les dossiers de base. Nettoie PREPROC_DIR seulement si demandé."""
     os.makedirs(RAW_DIR, exist_ok=True)
-    os.makedirs(os.path.join(RAW_DIR, "image_train"), exist_ok=True)
-    # destination de copytree doit ne pas exister
-    if os.path.exists(PREPROC_DIR):
-        shutil.rmtree(PREPROC_DIR)
     os.makedirs(ARTIFACTS_DIR, exist_ok=True)
-    # pour mapper.pkl écrit par DataImporter dans "models/"
     os.makedirs("models", exist_ok=True)
+    print(clean_preproc)
+    if clean_preproc and os.path.exists(PREPROC_DIR):
+        shutil.rmtree(PREPROC_DIR)
 
 def check_images_presence(base_dir: str, subdir="image_train") -> tuple[bool, int]:
         img_dir = Path(base_dir) / subdir
@@ -42,6 +40,7 @@ def check_images_presence(base_dir: str, subdir="image_train") -> tuple[bool, in
 
 def step_1_import():
     # Utilise les valeurs par défaut du script (S3)
+    print(f"▶️  Import S3 → {RAW_DIR}")
     import_raw_main(
         raw_data_relative_path=RAW_DIR,
         filenames=["X_test_update.csv", "X_train_update.csv", "Y_train_CVw08PX.csv"],
@@ -53,6 +52,7 @@ def step_1_import():
 
 def step_2_copy_raw_to_preprocessed():
     # Appel CLI de make_dataset.py : copytree RAW_DIR -> PREPROC_DIR
+    print(f"▶️  Copy {RAW_DIR} → {PREPROC_DIR}")
     subprocess.run(
         ["python", "-m", "src.data.make_dataset", RAW_DIR, PREPROC_DIR],
         check=True
@@ -60,6 +60,7 @@ def step_2_copy_raw_to_preprocessed():
 
 def step_3_build_features_and_dump():
     # Charge depuis data/preprocessed, split et prétraite (texte + images), puis sauvegarde artefacts
+    print(f"▶️  Features → artifacts ({ARTIFACTS_DIR})")
     importer = DataImporter(filepath=PREPROC_DIR)
     df = importer.load_data()  # écrit models/mapper.pkl au passage
     X_train, X_val, X_test, y_train, y_val, y_test = importer.split_train_test(df)
@@ -78,7 +79,7 @@ def step_3_build_features_and_dump():
         img_pre.preprocess_images_in_df(X_train)
         img_pre.preprocess_images_in_df(X_val)
     else:
-        print("ℹ️ Pas d'images → on saute le prétraitement image (VGG sera inactif plus tard).")
+        print("ℹ Pas d'images → on saute le prétraitement image (VGG sera inactif plus tard).")
 
     # Sauvegarde datasets pré-traités pour l’étape "modélisation"
     for name, obj in {
@@ -97,12 +98,27 @@ def step_3_build_features_and_dump():
 
     print(f" Prétraitement terminé. Artefacts dans: {ARTIFACTS_DIR}")
 
+def main():
+    parser = argparse.ArgumentParser(description="Preprocessing pipeline")
+    parser.add_argument("step", nargs="?", default="all",
+                        choices=["all","import","copy","features","2","3"],
+                        help="Etape à exécuter")
+    args = parser.parse_args()
+
+    clean_preproc = args.step in ("all", "copy", "2")
+    print("clean_preproc : ",clean_preproc)
+    ensure_dirs(clean_preproc=clean_preproc)
+
+    if args.step in ("all","import"):
+        step_1_import()
+    if args.step in ("all","copy","2"):
+        step_2_copy_raw_to_preprocessed()
+    if args.step in ("all","features","3"):
+        # safe-guard: s’assurer que PREPROC_DIR existe pour 'features' seul
+        if not os.path.isdir(PREPROC_DIR):
+            raise SystemExit(f" {PREPROC_DIR} introuvable. Lance d'abord 'copy'.")
+        step_3_build_features_and_dump()
+
     
 if __name__ == "__main__":
-    ensure_dirs()
-    print(f"▶️  Import S3 → {RAW_DIR}")
-    step_1_import()
-    print(f"▶️  Copy {RAW_DIR} → {PREPROC_DIR}")
-    step_2_copy_raw_to_preprocessed()
-    print("▶️  Build features (texte + images) et dump artefacts")
-    step_3_build_features_and_dump()
+    main()

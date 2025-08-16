@@ -16,6 +16,10 @@ COPY requirements.preprocessing.txt /app/requirements.txt
 RUN pip install --upgrade pip setuptools wheel && \
     pip install --no-cache-dir -r requirements.txt
 
+  # docker/Dockerfile.preprocessing
+ENV NLTK_DATA=/usr/local/share/nltk_data
+RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords    
+
 # Code
 COPY . /app
 
@@ -30,26 +34,31 @@ ENV RAW_DIR="data/raw" \
     
 
 ENTRYPOINT ["python", "pipelines/preprocess.py"]
+CMD ["all"] 
 
 
 
 # Build
 #docker build -f docker/Dockerfile.preprocessing -t docker-preprocessing .
 #
-# sudo rm -rf data/raw2
+# sudo rm -rf data/raw
 # sudo rm -rf data/preprocessed
-# mkdir -p data/raw2
+# mkdir -p data/raw
 #
 ## Run (réseau requis pour S3 + NLTK)
 #docker run --rm \
+#   -u $(id -u):$(id -g) \
 #  -v "$PWD/data:/app/data" \
 #  -v "$PWD/artifacts:/app/artifacts" \
+#  -v "$PWD/models:/app/models" \ 
 #  -e ASSUME_YES=1 \
 #  -e SKIP_IMAGES=1 \
 #  -e RAW_DIR="data/raw" \
 #  -e PREPROC_DIR="data/preprocessed" \
 #  -e ARTIFACTS_DIR="artifacts" \
 #  docker-preprocessing
+#  docker-preprocessing copy
+#  docker-preprocessing features
 #
 #
 #    -e BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/" \

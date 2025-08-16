@@ -7,7 +7,20 @@ from nltk.tokenize import word_tokenize
 from nltk.stem import WordNetLemmatizer
 import pickle
 import math
+import os
 
+def _ensure_nltk():
+    nltd = os.environ.get("NLTK_DATA")  # ex: /app/nltk_data
+    needed = [
+        ("punkt",    "tokenizers/punkt"),
+        ("stopwords","corpora/stopwords"),
+        ("wordnet",  "corpora/wordnet"),  # requis par WordNetLemmatizer
+    ]
+    for pkg, res in needed:
+        try:
+            nltk.data.find(res)
+        except LookupError:
+            nltk.download(pkg, download_dir=nltd)
 
 class DataImporter:
     def __init__(self, filepath="data/preprocessed"):
@@ -82,6 +95,8 @@ class DataImporter:
 class ImagePreprocessor:
     def __init__(self, filepath="data/preprocessed/image_train"):
         self.filepath = filepath
+       
+   
 
     def preprocess_images_in_df(self, df):
         df["image_path"] = (
@@ -95,9 +110,10 @@ class ImagePreprocessor:
 
 class TextPreprocessor:
     def __init__(self):
-        nltk.download("punkt")
-        nltk.download("stopwords")
-        nltk.download("wordnet")
+        _ensure_nltk()
+        #nltk.download("punkt")
+        #nltk.download("stopwords")
+        #nltk.download("wordnet")
         self.lemmatizer = WordNetLemmatizer()
         self.stop_words = set(
             stopwords.words("french")
