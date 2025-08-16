@@ -79,10 +79,12 @@ target/
 .ipynb_checkpoints/
 
 # exclude data from source control by default
-data/raw/*
+data/raw/**
+!data/raw/
 !data/raw/*.dvc
 !data/raw/*.csv
-data/preprocessed/*
+data/preprocessed/**
+!data/preprocessed/
 !data/preprocessed/*.dvc
 !data/preprocessed/*.csv
 
@@ -101,8 +103,13 @@ data/preprocessed/*
 /logs/
 
 # Artifacts
-artifacts/*
+artifacts/**
+!artifacts/
 !artifacts/*.dvc
 
 # /models/
 .dvc/config.local
+
+# /nltk_data
+nltk_data/
+
