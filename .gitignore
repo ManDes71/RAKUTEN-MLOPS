@@ -103,4 +103,3 @@ data/preprocessed/*
 # Artifacts
 # /models/
 .dvc/config.local
-/models
