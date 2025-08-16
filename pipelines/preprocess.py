@@ -1,0 +1,108 @@
+import os
+import shutil
+import pickle
+import json
+import subprocess
+from pathlib import Path
+
+# 1) import / copy
+from src.data.import_raw_data import main as import_raw_main  # va remplir data/raw
+# 2) features
+from src.features.build_features import DataImporter, TextPreprocessor, ImagePreprocessor
+
+RAW_DIR = os.environ.get("RAW_DIR", "data/raw")
+PREPROC_DIR = os.environ.get("PREPROC_DIR", "data/preprocessed")
+ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", "artifacts")
+
+
+def ensure_dirs():
+    # partie check_structure: créer d'avance les dossiers vides
+    os.makedirs(RAW_DIR, exist_ok=True)
+    os.makedirs(os.path.join(RAW_DIR, "image_train"), exist_ok=True)
+    # destination de copytree doit ne pas exister
+    if os.path.exists(PREPROC_DIR):
+        shutil.rmtree(PREPROC_DIR)
+    os.makedirs(ARTIFACTS_DIR, exist_ok=True)
+    # pour mapper.pkl écrit par DataImporter dans "models/"
+    os.makedirs("models", exist_ok=True)
+
+def check_images_presence(base_dir: str, subdir="image_train") -> tuple[bool, int]:
+        img_dir = Path(base_dir) / subdir
+        if not img_dir.exists() or not img_dir.is_dir():
+            print(f" Dossier {img_dir} absent.")
+            return False, 0
+        # compte de fichiers (rapide, non récursif suffit si plat)
+        count = sum(1 for p in img_dir.glob("*") if p.is_file())
+        if count == 0:
+            print(f" {img_dir} est vide.")
+            return False, 0
+        print(f" Images détectées dans {img_dir}: {count} fichiers.")
+        return True, count
+
+
+def step_1_import():
+    # Utilise les valeurs par défaut du script (S3)
+    import_raw_main(
+        raw_data_relative_path=RAW_DIR,
+        filenames=["X_test_update.csv", "X_train_update.csv", "Y_train_CVw08PX.csv"],
+        bucket_folder_url=os.environ.get(
+            "BUCKET_URL",
+            "https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/",
+        ),
+    )
+
+def step_2_copy_raw_to_preprocessed():
+    # Appel CLI de make_dataset.py : copytree RAW_DIR -> PREPROC_DIR
+    subprocess.run(
+        ["python", "-m", "src.data.make_dataset", RAW_DIR, PREPROC_DIR],
+        check=True
+    )
+
+def step_3_build_features_and_dump():
+    # Charge depuis data/preprocessed, split et prétraite (texte + images), puis sauvegarde artefacts
+    importer = DataImporter(filepath=PREPROC_DIR)
+    df = importer.load_data()  # écrit models/mapper.pkl au passage
+    X_train, X_val, X_test, y_train, y_val, y_test = importer.split_train_test(df)
+
+    text_pre = TextPreprocessor()
+    img_pre  = ImagePreprocessor(filepath=os.path.join(PREPROC_DIR, "image_train"))
+
+    text_pre.preprocess_text_in_df(X_train, columns=["description"])
+    text_pre.preprocess_text_in_df(X_val,   columns=["description"])
+    img_pre.preprocess_images_in_df(X_train)
+    img_pre.preprocess_images_in_df(X_val)
+
+    have_imgs, n_imgs = check_images_presence(PREPROC_DIR, "image_train")
+    if have_imgs:
+        img_pre = ImagePreprocessor(filepath=os.path.join(PREPROC_DIR, "image_train"))
+        img_pre.preprocess_images_in_df(X_train)
+        img_pre.preprocess_images_in_df(X_val)
+    else:
+        print("ℹ️ Pas d'images → on saute le prétraitement image (VGG sera inactif plus tard).")
+
+    # Sauvegarde datasets pré-traités pour l’étape "modélisation"
+    for name, obj in {
+        "X_train.pkl": X_train,
+        "X_val.pkl":   X_val,
+        "y_train.pkl": y_train,
+        "y_val.pkl":   y_val,
+    }.items():
+        with open(os.path.join(ARTIFACTS_DIR, name), "wb") as f:
+            pickle.dump(obj, f)
+
+    # Sauvegarde tokenizer si dispo (TextPreprocessor le crée côté NLTK/tokenization)
+    if hasattr(text_pre, "tokenizer") and text_pre.tokenizer is not None:
+        with open(os.path.join(ARTIFACTS_DIR, "tokenizer_config.json"), "w", encoding="utf-8") as f:
+            f.write(text_pre.tokenizer.to_json())
+
+    print(f" Prétraitement terminé. Artefacts dans: {ARTIFACTS_DIR}")
+
+    
+if __name__ == "__main__":
+    ensure_dirs()
+    print(f"▶️  Import S3 → {RAW_DIR}")
+    step_1_import()
+    print(f"▶️  Copy {RAW_DIR} → {PREPROC_DIR}")
+    step_2_copy_raw_to_preprocessed()
+    print("▶️  Build features (texte + images) et dump artefacts")
+    step_3_build_features_and_dump()

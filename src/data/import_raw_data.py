@@ -1,7 +1,9 @@
 import requests
 import os
 import logging
-from check_structure import check_existing_file, check_existing_folder
+from .check_structure import check_existing_file, check_existing_folder
+
+SKIP_IMAGES = os.environ.get("SKIP_IMAGES", "1") == "1"
 
 
 def import_raw_data(raw_data_relative_path, filenames, bucket_folder_url):
@@ -27,33 +29,38 @@ def import_raw_data(raw_data_relative_path, filenames, bucket_folder_url):
                 print(f"Error accessing the object {input_file}:", response.status_code)
 
     # Téléchargez le dossier 'img_train'
-    img_train_folder_url = os.path.join(bucket_folder_url, "image_train/")
-    img_train_local_path = os.path.join(raw_data_relative_path, "image_train/")
-    if check_existing_folder(img_train_local_path):
-        os.makedirs(img_train_local_path)
 
-    try:
-        response = requests.get(img_train_folder_url)
-        if response.status_code == 200:
-            file_list = response.text.splitlines()
-            for img_url in file_list:
-                img_filename = os.path.basename(img_url)
-                output_file = os.path.join(img_train_local_path, img_filename)
-                if check_existing_file(output_file):
-                    print(f"downloading {img_url} as {img_filename}")
-                    img_response = requests.get(img_url)
-                    if img_response.status_code == 200:
-                        with open(output_file, "wb") as img_file:
-                            img_file.write(img_response.content)
-                    else:
-                        print(f"Error downloading {img_url}:", img_response.status_code)
-        else:
-            print(
-                f"Error accessing the object list {img_train_folder_url}:",
-                response.status_code,
-            )
-    except Exception as e:
-        nonlocalprint(f"An error occurred: {str(e)}")
+    if not SKIP_IMAGES:
+        img_train_folder_url = os.path.join(bucket_folder_url, "image_train/")
+        img_train_local_path = os.path.join(raw_data_relative_path, "image_train/")
+        if check_existing_folder(img_train_local_path):
+            os.makedirs(img_train_local_path)
+
+        try:
+            response = requests.get(img_train_folder_url)
+            if response.status_code == 200:
+                file_list = response.text.splitlines()
+                for img_url in file_list:
+                    img_filename = os.path.basename(img_url)
+                    output_file = os.path.join(img_train_local_path, img_filename)
+                    if check_existing_file(output_file):
+                        print(f"downloading {img_url} as {img_filename}")
+                        img_response = requests.get(img_url)
+                        if img_response.status_code == 200:
+                            with open(output_file, "wb") as img_file:
+                                img_file.write(img_response.content)
+                        else:
+                            print(f"Error downloading {img_url}:", img_response.status_code)
+            else:
+                print(
+                    f"Error accessing the object list {img_train_folder_url}:",
+                    response.status_code,
+                )
+        except Exception as e:
+            nonlocalprint(f"An error occurred: {str(e)}")
+
+    else:
+        print("SKIP_IMAGES=1 → on NE télécharge pas image_train/ (on vérifiera juste la présence locale).")
 
 
 def main(

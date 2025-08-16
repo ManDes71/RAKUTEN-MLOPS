@@ -1,0 +1,5 @@
+outs:
+- md5: 66e742924a30cf885fea781abddf9535
+  size: 2421778
+  hash: md5
+  path: X_train.pkl

@@ -1,0 +1,15 @@
+# — gros dossiers de données/artefacts —
+data/
+artifacts/
+outputs/
+
+# — cache DVC uniquement (on garde la config .dvc) —
+.dvc/cache/
+
+# — autres bricoles inutiles au build —
+__pycache__/
+.ipynb_checkpoints/
+*.ipynb
+.venv/
+.git/
+

@@ -4,7 +4,8 @@ import logging
 from pathlib import Path
 from dotenv import find_dotenv, load_dotenv
 import shutil
-from check_structure import check_existing_folder
+#from .check_structure import check_existing_folder
+from shutil import ignore_patterns
 
 
 @click.command()
@@ -14,7 +15,7 @@ def main(input_filepath, output_filepath):
 
     # Utilisez shutil.copytree pour copier récursivement le contenu du dossier source vers le dossier de destination
     # Si le dossier de destination existe déjà, il sera remplacé.
-    shutil.copytree(input_filepath, output_filepath)
+    shutil.copytree(input_filepath, output_filepath, ignore=ignore_patterns('*.dvc', '.dvc', '.git', '*.lock'))
 
     logger = logging.getLogger(__name__)
     logger.info('making final data set from raw data')

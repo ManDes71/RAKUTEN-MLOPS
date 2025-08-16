@@ -101,5 +101,8 @@ data/preprocessed/*
 /logs/
 
 # Artifacts
+artifacts/*
+!artifacts/*.dvc
+
 # /models/
 .dvc/config.local
