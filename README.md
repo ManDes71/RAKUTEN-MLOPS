@@ -87,9 +87,7 @@ L’ENTRYPOINT accepte : `all | import | copy | features | 2 | 3`.
 * (optionnels) `ASSUME_YES=1` *(évite les input())*, `SKIP_IMAGES=1` *(ne tente pas de lister/télécharger `image_train/` depuis S3)*
 
 
-> **Montages de volumes** recommandés : `data/`, `artifacts/`, `models/` (si le code écrit `models/mapper.pkl`), et (si non-baked) `nltk_data/`.
 
-tu as raison — j’ai zappé l’étape 1 🙈. voici le bloc à ajouter dans le README (section “Exécution”) pour **documenter l’étape 1 : import**.
 
 ---
 
@@ -132,7 +130,6 @@ docker run --rm -u $(id -u):$(id -g) \
 
 ---
 
-si tu veux, je te renvoie le README complet avec ce bloc intégré au bon endroit.
 
 
 ### Étape 2 — **copy** (`data/raw` → `data/preprocessed`)
@@ -185,11 +182,7 @@ docker run --rm -u $(id -u):$(id -g) \
   ```bash
   -u $(id -u):$(id -g)
   ```
-* Si le code écrit dans `models/` (ex: `models/mapper.pkl`) et que tu ne l’as pas déplacé vers `artifacts/`, **monte `models/`** :
 
-  ```bash
-  -v "$PWD/models:/app/models"
-  ```
 
 ---
 
