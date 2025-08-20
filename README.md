@@ -18,7 +18,7 @@ Pipeline MLOps pour classification e-commerce (texte + image) avec **Docker**, *
 > Le docker-preprocessing est  constitué de 3 parties pouvant être appelées indépendemment.
 * une première partie pour l'importation des données. Celle-ci concerne uniquement les fichiers au format CSV. Les images sont à télécharger directement depuis le site Challengedata.
 * la partie "copy" permet de différencier un stockage des images brutes des images préprocessées (`data/raw` → `data/preprocessed`)
-* la partie "features" prépare les données (initialement des dataframes au format csv de descriptions de produits) et créé des fichiers (-> artifacts/*.pkl )issus de la tranformation des descriptions par NLTK en tokens de mots. 
+* la partie "features" prépare les données (initialement des dataframes au format csv de descriptions de produits) et créé des fichiers (-> artifacts/*.pkl ) issus de la tranformation des descriptions par NLTK en tokens de mots. 
 
 ---
 
@@ -76,7 +76,7 @@ L’ENTRYPOINT accepte : `all | import | copy | features | 2 | 3`.
 
 ### Étape 1 — **import** (S3 → `data/raw`)
 
-**But :** télécharger les **CSV** bruts (et créer la structure d’images) dans `RAW_DIR` sans toucher `PREPROC_DIR`.
+**But :** télécharger les **CSV** bruts (et créer la structure d’images) dans `RAW_DIR` .
 
 * **Entrées :**
 
@@ -108,7 +108,7 @@ docker run --rm -u $(id -u):$(id -g) \
   docker-preprocessing import
 ```
 
-> 💡Pour ne pas (re)télécharger et travailler sur les données locales/DVC, **ne pas lancer** avec le paramêtre **`import`** : mais plutôt enchaîner directement avec **`copy`** puis **`features`**. Pour tester sans toucher `data/raw` (suivi par DVC), on peut utiliser un autre dossier : `-e RAW_DIR="data/raw2"` avec `import` ou `copy`.
+> 💡Pour ne pas (re)télécharger et travailler sur les données locales/DVC, **ne pas lancer** avec le paramêtre **`import`**  mais plutôt enchaîner directement avec **`copy`** puis **`features`**. Pour tester sans toucher `data/raw` (suivi par DVC), on peut utiliser un autre dossier : `-e RAW_DIR="data/raw2"` avec `import` ou `copy`.
 
 ---
 
