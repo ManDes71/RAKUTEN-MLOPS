@@ -15,7 +15,7 @@ Pipeline MLOps pour classification e-commerce (texte + image) avec **Docker**, *
 * **docker-modelisation** *(à venir)* : entraînement LSTM (texte) + VGG16 (image) + modèle de combinaison.
 * **docker-prediction** *(à venir)* : inférence sur nouveaux échantillons.
 
-> Le docke-preprocessing est  constitué de 3 parties pouvant être appelée indépendemment.
+> Le docke-preprocessing est  constitué de 3 parties pouvant être appelées indépendemment.
 * une partie d'importation des données. Celle-ci concerne uniquement les fichiers au format CSV. Les images sont à télécharger direment depuis le site Challengedata.
 * la partie "copy" permet de différencier un stockage des images brutes des images préprocessées (`data/raw` → `data/preprocessed`)
 * la partie "features" prépare les données (initialement des dataframes au format csv de descriptions de produits) et créé des fichiers (-> artifacts/*.pkl )issus de la tranformation des descriptions par NLTK en tokens de mots. 
