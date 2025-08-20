@@ -1,5 +1,6 @@
 
 
+
 # Template\_MLOps\_classification\_e-commerce
 
 Pipeline MLOps pour classification e-commerce (texte + image) avec **Docker**, **DVC** et **TensorFlow/Keras**.
@@ -14,7 +15,10 @@ Pipeline MLOps pour classification e-commerce (texte + image) avec **Docker**, *
 * **docker-modelisation** *(à venir)* : entraînement LSTM (texte) + VGG16 (image) + modèle de combinaison.
 * **docker-prediction** *(à venir)* : inférence sur nouveaux échantillons.
 
-> Le pipeline est robuste aux cas sans images (ex : images gérées par DVC côté hôte). Les étapes image sont alors “skippées”.
+> Le docke-preprocessing est  constitué de 3 parties pouvant être appelée indépendemment.
+* une partie d'importation des données. Celle-ci concerne uniquement les fichiers au format CSV. Les images sont à télécharger direment depuis le site Challengedata.
+* la partie "copy" permet de différencier un stockage des images brutes des images préprocessées (`data/raw` → `data/preprocessed`)
+* la partie "features" prépare les données (initialement des dataframes au format csv de descriptions de produits) et créé des fichiers (-> artifacts/*.pkl )issus de la tranformation des descriptions par NLTK en tokens de mots. 
 
 ---
 
@@ -24,6 +28,7 @@ Pipeline MLOps pour classification e-commerce (texte + image) avec **Docker**, *
 * (Optionnel) WSL2 (Ubuntu) si tu es sous Windows
 * DVC ≥ 3.6x (remote configuré, ex : `gdrive`)
 * Python 3.10 sur l’hôte **non requis** (tout s’exécute dans Docker)
+* Les images sont à télécharger directement depuis https://challengedata.ens.fr/participants/challenges/35/, vous devez les déposer dans les  dossiers image_train et image_test en respectant la structute suivante (dossier data/raw)
 
 ---
 
@@ -48,28 +53,6 @@ repo/
 ├─ .gitignore
 └─ .dockerignore
 ```
-
----
-
-## 🧰 Build de l’image preprocessing
-
-**Variante  : NLTK “baked”** (plus de download au runtime)
-
-`docker/Dockerfile.preprocessing` inclut :
-
-```dockerfile
-ENV NLTK_DATA=/usr/local/share/nltk_data
-RUN python -m nltk.downloader -d "$NLTK_DATA" punkt stopwords wordnet
-```
-
-Build :
-
-```bash
-docker build --no-cache \
-  -f docker/Dockerfile.preprocessing \
-  -t docker-preprocessing .
-```
-
 
 
 ---
@@ -109,8 +92,7 @@ L’ENTRYPOINT accepte : `all | import | copy | features | 2 | 3`.
 
 * **Comportement :**
 
-  * Si un fichier existe déjà, `ASSUME_YES=1` permet d’écraser sans prompt (sinon l’étape peut demander une saisie).
-  * **Ne supprime pas** `PREPROC_DIR`.
+  
   * Utilise `BUCKET_URL` pour les CSV ; pour les images, on déconseille le téléchargement direct (privilégier DVC).
 
 **Commandes :**
@@ -119,14 +101,14 @@ L’ENTRYPOINT accepte : `all | import | copy | features | 2 | 3`.
 # Étape 1 seule
 docker run --rm -u $(id -u):$(id -g) \
   -v "$PWD/data:/app/data" \
-  -e ASSUME_YES=1 \
+  -e ASSUME_YES=1 \         # évite les inputs des programmes
   -e SKIP_IMAGES=1 \        # évite de tenter lister/télécharger les images
   -e RAW_DIR="data/raw" \
   -e BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/" \
   docker-preprocessing import
 ```
 
-> 💡 Si tu ne veux **pas** (re)télécharger et préfères tes données locales/DVC, **ne lance pas `import`** : enchaîne directement **`copy`** puis **`features`**. Pour tester sans toucher `data/raw` (suivi par DVC), utilise un autre dossier : `-e RAW_DIR="data/raw2"` avec `import` ou `copy`.
+> 💡Pour ne pas (re)télécharger et travailler sur les données locales/DVC, **ne pas lancer** avec le paramêtre **`import`** : mais plutôt enchaîner directement avec **`copy`** puis **`features`**. Pour tester sans toucher `data/raw` (suivi par DVC), on peut utiliser un autre dossier : `-e RAW_DIR="data/raw2"` avec `import` ou `copy`.
 
 ---
 
@@ -182,7 +164,7 @@ docker run --rm -u $(id -u):$(id -g) \
   ```bash
   -u $(id -u):$(id -g)
   ```
-
+Sans cette options vous risquez d'avoir des problèmes de droits pour les dossiers et fichiers créés par le Docker.
 
 ---
 
@@ -190,7 +172,9 @@ docker run --rm -u $(id -u):$(id -g) \
 
 Après `copy` puis `features` :
 
-1. **Propriété** (si tu as lancé en root par erreur)
+Il faut enregistrer les données dans DVC !
+
+1. **Propriété** (si tu avous avez lancé en root par erreur => sans -u $(id -u):$(id -g) )
 
    ```bash
    sudo chown -R "$USER":"$USER" data/preprocessed artifacts models
@@ -201,7 +185,7 @@ Après `copy` puis `features` :
    ```bash
    dvc add data/preprocessed/image_train data/preprocessed/image_test \
            artifacts/X_train.pkl artifacts/X_val.pkl artifacts/y_train.pkl artifacts/y_val.pkl
-   # si le tokenizer est sous artifacts/
+  
    # dvc add artifacts/tokenizer_config.json
    ```
 
@@ -218,15 +202,6 @@ Après `copy` puis `features` :
 
 
 
----
-
-## ⚠️ Pièges fréquents & solutions
-
-* **`EOFError: input()`** : passe `-e ASSUME_YES=1` pour rendre les checks non interactifs.
-* **403 S3 sur `image_train/`** : c’est normal si listing interdit → `-e SKIP_IMAGES=1` (et utilise DVC pour les images).
-* **`PermissionError: models/mapper.pkl`** : monte `-v "$PWD/models:/app/models"` **ou** modifie le code pour écrire le mapper dans `ARTIFACTS_DIR`.
-* **`PREPROC_DIR` supprimé avant `features`** : le nettoyage doit se faire **uniquement** dans l’étape `copy`. (Le `preprocess.py` fourni gère ça.)
-* **NLTK `Permission denied: /nltk_data`** : soit NLTK baked dans l’image, soit monte un volume et exporte `NLTK_DATA=/app/nltk_data`.
 
 ---
 
