@@ -1,10 +1,13 @@
 import pandas as pd
+import numpy as np
 import nltk
 from bs4 import BeautifulSoup
 import re
 from nltk.corpus import stopwords
 from nltk.tokenize import word_tokenize
 from nltk.stem import WordNetLemmatizer
+import tensorflow as tf
+from tensorflow.keras.applications.vgg16 import preprocess_input
 import pickle
 import math
 import os
@@ -106,6 +109,16 @@ class ImagePreprocessor:
             + df["productid"].astype(str)
             + ".jpg"
         )
+
+    def preprocess_image(self, pil_image):
+        arr = np.array(pil_image)
+        if arr.ndim == 2:
+            arr = np.stack([arr]*3, axis=-1)
+        if arr.shape[-1] == 4:
+            arr = arr[..., :3]
+        arr = tf.image.resize(arr, (224, 224)).numpy().astype(np.float32)
+        arr = preprocess_input(arr)
+        return arr    
 
 
 class TextPreprocessor:

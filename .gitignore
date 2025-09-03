@@ -1,3 +1,13 @@
+#training and predict python
+pipelines/predict.py 
+pipelines/train.py
+
+docker/Dockerfile.predict
+docker/Dockerfile.predict_cpu
+docker/Dockerfile.training 
+
+README.md
+
 #deep learning models
 *.h5
 

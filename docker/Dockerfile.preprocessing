@@ -4,21 +4,28 @@ WORKDIR /app
 ENV PIP_NO_CACHE_DIR=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app:/app/src
+    PYTHONPATH=/app:/app/src \
+    NLTK_DATA=/usr/local/share/nltk_data
 
 # Dépendances système minimales
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git wget ca-certificates && \
+    git wget ca-certificates unzip && \
     rm -rf /var/lib/apt/lists/*
 
-# Dépendances Python (adapte si tu as déjà un requirements.txt)
+# Dépendances Python 
 COPY requirements.preprocessing.txt /app/requirements.txt
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir -r requirements.txt nltk
 
-  # docker/Dockerfile.preprocessing
-ENV NLTK_DATA=/usr/local/share/nltk_data
-RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords    
+  
+# Dépendances Python
+COPY requirements.preprocessing.txt /app/requirements.txt
+RUN pip install --upgrade pip setuptools wheel \
+ && pip install --no-cache-dir -r requirements.txt nltk
+
+# Copier et exécuter le script NLTK
+COPY scripts/setup_nltk.py /tmp/setup_nltk.py
+RUN python /tmp/setup_nltk.py && rm /tmp/setup_nltk.py
 
 # Code
 COPY . /app
