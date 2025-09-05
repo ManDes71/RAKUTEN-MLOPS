@@ -113,3 +113,5 @@ artifacts/**
 # /nltk_data
 nltk_data/
 
+# Autres
+tmp/

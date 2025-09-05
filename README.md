@@ -29,7 +29,8 @@ Pipeline MLOps pour classification e-commerce (texte + image) avec **Docker**, *
 * DVC ≥ 3.6x (remote configuré, ex : `gdrive`)
 * Python 3.10 sur l’hôte **non requis** (tout s’exécute dans Docker)
 * Les images sont à télécharger directement depuis https://challengedata.ens.fr/participants/challenges/35/, vous devez les déposer dans les  dossiers image_train et image_test en respectant la structute suivante (dossier data/raw)
-
+Localisation alternative des sources : https://www.kaggle.com/datasets/parth70142/rakuten
+Adresse du présent dépôt : https://github.com/DataScientest-Studio/JUIL25-CMLOPS-RAKUTEN
 ---
 
 ## 🗂️ Arborescence (hôte)

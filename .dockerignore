@@ -1,6 +1,4 @@
 # — gros dossiers de données/artefacts —
-data/
-artifacts/
 outputs/
 nltk_data/
 # — cache DVC uniquement (on garde la config .dvc) —

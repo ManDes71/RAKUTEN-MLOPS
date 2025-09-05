@@ -14,7 +14,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Dépendances Python (adapte si tu as déjà un requirements.txt)
 COPY requirements.preprocessing.txt /app/requirements.txt
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir -r requirements.txt nltk
+
+# Copier et exécuter le script NLTK
+COPY scripts/setup_nltk.py /tmp/setup_nltk.py
+RUN python /tmp/setup_nltk.py && rm /tmp/setup_nltk.py
 
   # docker/Dockerfile.preprocessing
 ENV NLTK_DATA=/usr/local/share/nltk_data

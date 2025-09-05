@@ -1,0 +1,5 @@
+outs:
+- md5: 4f26b9a594329dbb9d797043785fc69c
+  size: 17020872
+  hash: md5
+  path: best_lstm_model.h5
