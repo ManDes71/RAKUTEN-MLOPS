@@ -188,9 +188,14 @@ class concatenate:
             # Indices des échantillons appartenant à la classe actuelle
             indices = np.where(y_train == class_label)[0]
 
+            if len(indices) == 0:
+                continue
+
+            n_samples = min(new_samples_per_class, len(indices))
+
             # Sous-échantillonnage aléatoire pour sélectionner 'new_samples_per_class' échantillons
             sampled_indices = resample(
-                indices, n_samples=new_samples_per_class, replace=False, random_state=42
+                indices, n_samples=n_samples, replace=False, random_state=42
             )
 
             # Ajout des échantillons sous-échantillonnés et de leurs étiquettes aux DataFrames
@@ -200,7 +205,8 @@ class concatenate:
         # Réinitialiser les index des DataFrames
         new_X_train = new_X_train.reset_index(drop=True)
         new_y_train = new_y_train.reset_index(drop=True)
-        new_y_train = new_y_train.values.reshape(1350).astype("int")
+        new_y_train = new_y_train.dropna().reset_index(drop=True)
+        new_y_train = new_y_train.astype(int).values.reshape(-1)
 
         # Charger les modèles préalablement sauvegardés
         tokenizer = self.tokenizer

@@ -9,6 +9,8 @@ import pickle
 import math
 import os
 
+nltk.download('punkt_tab')
+
 def _ensure_nltk():
     nltd = os.environ.get("NLTK_DATA")  # ex: /app/nltk_data
     needed = [
