@@ -62,6 +62,8 @@ class Predict:
         )
         final_predictions = np.argmax(concatenate_proba, axis=1)
 
+        
+
         return {
             i: self.mapper[str(final_predictions[i])]
             for i in range(len(final_predictions))
