@@ -1,5 +1,5 @@
-from features.build_features import TextPreprocessor
-from features.build_features import ImagePreprocessor
+from src.features.build_features import TextPreprocessor
+from src.features.build_features import ImagePreprocessor
 import tensorflow as tf
 from tensorflow.keras.applications.vgg16 import preprocess_input
 from tensorflow.keras.preprocessing.image import img_to_array, load_img
@@ -57,11 +57,12 @@ class Predict:
 
         lstm_proba = self.lstm.predict([padded_sequences])
         vgg16_proba = self.vgg16.predict([images])
-
         concatenate_proba = (
             self.best_weights[0] * lstm_proba + self.best_weights[1] * vgg16_proba
         )
         final_predictions = np.argmax(concatenate_proba, axis=1)
+
+        
 
         return {
             i: self.mapper[str(final_predictions[i])]
@@ -104,6 +105,11 @@ def main():
 
     # Création de l'instance Predict et exécution de la prédiction
     predictions = predictor.predict()
+
+    # Affichage des prédictions dans la console
+    print("Prédictions :")
+    for key, value in predictions.items():
+        print(f"Index {key} : {value}")
 
     # Sauvegarde des prédictions
     with open("data/preprocessed/predictions.json", "w", encoding="utf-8") as json_file:

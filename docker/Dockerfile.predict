@@ -1,0 +1,37 @@
+# Utilisation d'une image de base avec Python et les dépendances nécessaires
+FROM python:3.10-slim
+
+# Définition du répertoire de travail
+WORKDIR /app
+ENV PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app:/app/src
+
+# Installation des dépendances système
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Installation des dépendances Python
+COPY requirements.predict.txt /app/requirements.txt
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir -r requirements.txt  
+
+# Copie des fichiers nécessaires
+COPY src /app/src
+COPY pipelines /app/pipelines
+COPY models/ /app/models/
+
+RUN ls -la /app/
+
+VOLUME ["/app/data", "/app/artifacts", "/app/models"]
+
+# Commande par défaut : exécuter le script de prédiction
+ENTRYPOINT ["python", "pipelines/run_predict.py"]
+
+
+#docker build -f docker/Dockerfile.predict -t docker-predict .
+#docker run -it --rm \
+#  -v $(pwd)/data:/app/data \
+#  docker-predict
