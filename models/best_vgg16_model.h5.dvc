@@ -1,0 +1,5 @@
+outs:
+- md5: 073b935740dba6376150f53b009f4789
+  size: 136105528
+  hash: md5
+  path: best_vgg16_model.h5
