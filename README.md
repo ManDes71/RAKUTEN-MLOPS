@@ -155,14 +155,14 @@ docker run --rm -u $(id -u):$(id -g) \
 
 ## ▶️ Exécution : docker-train
 ---
-version cpu
+#### version cpu
 
 docker build -f docker/Dockerfile.train -t docker-train .
 
 docker run -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
 
 
-version gpu
+#### version gpu
 
 docker build -f docker/Dockerfile.traingpu -t docker-train .
 
