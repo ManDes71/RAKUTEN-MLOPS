@@ -2,9 +2,14 @@
 pipelines/predict.py 
 pipelines/train.py
 
+docker-compose.yml
+
 docker/Dockerfile.predict
 docker/Dockerfile.predict_cpu
 docker/Dockerfile.training 
+
+requirements.training.txt
+requirements.predict.txt
 
 README.md
 
