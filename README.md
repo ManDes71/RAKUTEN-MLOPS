@@ -153,62 +153,26 @@ docker run --rm -u $(id -u):$(id -g) \
   docker-preprocessing
 ```
 
-> **Astuce test** : utiliser un autre dossier brut sans toucher `data/raw` (DVC)
-> `-e RAW_DIR="data/raw2"`
+## ▶️ Exécution : docker-train
+---
+version cpu
+
+docker build -f docker/Dockerfile.train -t docker-train .
+
+docker run -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
+
+
+version gpu
+
+docker build -f docker/Dockerfile.traingpu -t docker-train .
+
+docker run --gpus all -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
 
 ---
+## ▶️ Exécution : docker-predict
 
-## 🔐 Permissions & utilisateurs
+docker build -f docker/Dockerfile.predict -t docker-predict .
 
-* Lancer le conteneur avec **ton UID/GID** :
-
-  ```bash
-  -u $(id -u):$(id -g)
-  ```
-Sans cette options vous risquez d'avoir des problèmes de droits pour les dossiers et fichiers créés par le Docker.
-
----
-
-## 📝 Git & DVC — **Choix A** (dvc add sur les outputs)
-
-Après `copy` puis `features` :
-
-Il faut enregistrer les données dans DVC !
-
-1. **Propriété** (si tu avous avez lancé en root par erreur => sans -u $(id -u):$(id -g) )
-
-   ```bash
-   sudo chown -R "$USER":"$USER" data/preprocessed artifacts models
-   ```
-
-2. **Suivre avec DVC**
-
-   ```bash
-   dvc add data/preprocessed/image_train data/preprocessed/image_test \
-           artifacts/X_train.pkl artifacts/X_val.pkl artifacts/y_train.pkl artifacts/y_val.pkl
-  
-   # dvc add artifacts/tokenizer_config.json
-   ```
-
-
-
-6. **Commit & push**
-
-   ```bash
-   git add .gitignore .dockerignore data/preprocessed/*.dvc artifacts/*.dvc 
-   git commit -m "Track preprocessed & artifacts with DVC; keep dirs visible"
-   git push
-   dvc push 
-   ```
-
-
-
-
----
-
-## 🔮 Roadmap
-
-* **docker-modelisation** : entraînement LSTM + VGG16 + concat (poids optimaux) → `models/*.h5`, `models/concatenate.h5`, `models/best_weights.pkl`.
-* **docker-prediction** : API batch/REST d’inférence.
+docker run -it --rm  -v $(pwd)/data:/app/data  docker-predict
 
 ---

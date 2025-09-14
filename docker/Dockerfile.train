@@ -30,7 +30,7 @@ ENV MODELS_DIR="models" \
     
 ENTRYPOINT ["python", "pipelines/train.py"]
 
-CMD ["allButImage"]
+CMD ["all"]
 
 
 
