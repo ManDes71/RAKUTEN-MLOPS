@@ -159,7 +159,7 @@ docker run --rm -u $(id -u):$(id -g) \
 
 docker build -f docker/Dockerfile.train -t docker-train .
 
-docker run -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
+docker run  all -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
 
 
 #### version gpu
@@ -176,3 +176,112 @@ docker build -f docker/Dockerfile.predict -t docker-predict .
 docker run -it --rm  -v $(pwd)/data:/app/data  docker-predict
 
 ---
+---
+## ▶️ Exécution : docker-api-inference
+docker build -f docker/Dockerfile.api -t docker-api .
+
+docker run --rm -p 8000:8000  -v "$PWD/models:/app/models"   -v "$PWD/artifacts:/app/artifacts"    docker-api
+
+
+Parfait Manu — on va les lancer **à la carte**, sans tout démarrer. Voici le **mode d’emploi clair** avec ton `docker-compose.yml` actuel.
+
+# Lancer un service précis
+
+* **API seule (CPU)**
+
+```bash
+docker compose --profile cpu up -d api
+```
+
+> Accès : [http://localhost:\${API\_PORT:-8080}](http://localhost:${API_PORT:-8080})
+
+* **Préprocessing seul**
+
+```bash
+docker compose up -d preprocessing
+```
+
+* **Train CPU seul**
+
+```bash
+docker compose --profile cpu up -d train
+```
+
+* **Train GPU seul**
+
+```bash
+docker compose --profile gpu up -d traingpu
+```
+
+* **Worker de prédiction seul**
+
+```bash
+docker compose --profile cpu up -d predict
+```
+
+# Éviter que Docker démarre les dépendances
+
+Si tu veux **vraiment** ne lancer *que* le service demandé (même s’il a `depends_on`) :
+
+```bash
+docker compose up -d --no-deps api
+```
+
+# (Re)build ciblé avant de lancer
+
+```bash
+docker compose build api
+docker compose up -d api
+```
+
+ou en one-shot :
+
+```bash
+docker compose up -d --build api
+```
+
+# Logs temps réel (service au choix)
+
+```bash
+docker compose logs -f api
+```
+
+# Stopper / supprimer un service (sans toucher aux autres)
+
+```bash
+docker compose stop api
+docker compose rm -f api
+```
+
+# Lancer une exécution “one-shot” (job qui s’arrête)
+
+Ex. relancer un script de prétraitement sans garder le conteneur :
+
+```bash
+docker compose run --rm preprocessing python -m src.preprocessing.run
+```
+
+# Mettre à l’échelle un service (ex. plusieurs workers predict)
+
+```bash
+docker compose up -d --scale predict=3 predict
+```
+
+# Ports et profils (rappel utile)
+
+* Conflit avec 8000 ? Change simplement l’expo côté host via `.env` :
+
+  ```
+  API_PORT=8080
+  ```
+
+  et relance :
+
+  ```bash
+  docker compose --profile cpu up -d api
+  ```
+* GPU : n’oublie `--profile gpu` (et NVIDIA configuré).
+
+---
+
+Si tu veux, je te fournis un **Makefile** “prêt à l’emploi” avec des cibles `make api`, `make train`, `make gpu-train`, `make predict`, `make logs-api`, etc., pour automatiser ces commandes.
