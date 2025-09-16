@@ -1,0 +1,61 @@
+FROM python:3.10-slim
+
+WORKDIR /app
+
+# Variables d'environnement
+ENV PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app:/app/src \
+    NLTK_DATA=/usr/local/share/nltk_data
+
+# Dépendances système minimales + outils pour API
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git wget ca-certificates unzip curl && \
+    rm -rf /var/lib/apt/lists/*
+
+# Installation des dépendances pour l'API
+COPY requirements.api.txt .
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir tensorflow-cpu==2.14.0 && \
+    pip install --no-cache-dir -r requirements.api.txt nltk
+
+# Copier et exécuter le script NLTK
+COPY scripts/setup_nltk.py /tmp/setup_nltk.py
+RUN python /tmp/setup_nltk.py && rm /tmp/setup_nltk.py
+
+# Copier le code source
+COPY src ./src
+COPY api ./api
+
+
+# Créer un utilisateur non-root pour la sécurité
+RUN useradd -m -u 1000 apiuser && chown -R apiuser:apiuser /app
+USER apiuser
+
+# Port d'exposition
+EXPOSE 8000
+
+# Variables d'environnement pour l'API
+ENV MODELS_DIR="models" \
+    ARTIFACTS_DIR="artifacts" \
+    API_HOST="0.0.0.0" \
+    API_PORT="8000" \
+    MAX_WORKERS="4" \
+    LOG_LEVEL="info"
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Lancement de l'API
+ENTRYPOINT ["python", "api/main.py"]
+
+# Build:
+# docker build -f docker/Dockerfile.api -t docker-api .
+#
+# Run:
+# docker run --rm -p 8000:8000 \
+#   -v "$PWD/models:/app/models" \
+#   -v "$PWD/artifacts:/app/artifacts" \
+#   docker-api

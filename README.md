@@ -159,7 +159,7 @@ docker run --rm -u $(id -u):$(id -g) \
 
 docker build -f docker/Dockerfile.train -t docker-train .
 
-docker run -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
+docker run  all -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
 
 
 #### version gpu
@@ -176,3 +176,10 @@ docker build -f docker/Dockerfile.predict -t docker-predict .
 docker run -it --rm  -v $(pwd)/data:/app/data  docker-predict
 
 ---
+---
+## ▶️ Exécution : docker-api-inference
+docker build -f docker/Dockerfile.api -t docker-api .
+
+docker run --rm -p 8000:8000  -v "$PWD/models:/app/models"   -v "$PWD/artifacts:/app/artifacts"    docker-api
+
+
