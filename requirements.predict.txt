@@ -11,3 +11,7 @@ requests>=2.31.0
 tqdm==4.66.1
 click>=8.1.7
 python-dotenv==1.0.0
+
+# Tracking
+mlflow==2.12.1
+sqlalchemy==2.0.20

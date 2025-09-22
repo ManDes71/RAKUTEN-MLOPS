@@ -15,8 +15,9 @@ from tensorflow.keras.applications.vgg16 import preprocess_input
 from tensorflow.keras.preprocessing.image import img_to_array, load_img
 from sklearn.metrics import accuracy_score
 from tensorflow import keras
-import pickle
+import mlflow
 import json
+import os
 
 
 class TextLSTMModel:
@@ -27,62 +28,111 @@ class TextLSTMModel:
         self.model = None
 
     def preprocess_and_fit(self, X_train, y_train, X_val, y_val):
-        self.tokenizer.fit_on_texts(X_train["description"])
 
-        tokenizer_config = self.tokenizer.to_json()
-        with open("models/tokenizer_config.json", "w", encoding="utf-8") as json_file:
-            json_file.write(tokenizer_config)
+        with mlflow.start_run(run_name="lstm_training"):
+            # Logger les hyperparamètres
+            mlflow.log_params({
+                "max_words": self.max_words,
+                "max_sequence_length": self.max_sequence_length,
+                "epochs": 5,  # ou paramètre configurable
+                "batch_size": 32,
+                "optimizer": "adam",
+                "loss": "categorical_crossentropy"
+            })
 
-        train_sequences = self.tokenizer.texts_to_sequences(X_train["description"])
-        train_padded_sequences = pad_sequences(
-            train_sequences,
-            maxlen=self.max_sequence_length,
-            padding="post",
-            truncating="post",
-        )
+            # S'assurer que le dossier d'artefacts existe
+            os.makedirs("models", exist_ok=True)
 
-        val_sequences = self.tokenizer.texts_to_sequences(X_val["description"])
-        val_padded_sequences = pad_sequences(
-            val_sequences,
-            maxlen=self.max_sequence_length,
-            padding="post",
-            truncating="post",
-        )
+            self.tokenizer.fit_on_texts(X_train["description"])
 
-        text_input = Input(shape=(self.max_sequence_length,))
-        embedding_layer = Embedding(input_dim=self.max_words, output_dim=128)(
-            text_input
-        )
-        lstm_layer = LSTM(128)(embedding_layer)
-        output = Dense(27, activation="softmax")(lstm_layer)
+            tokenizer_config = self.tokenizer.to_json()
+            with open("models/tokenizer_config.json", "w", encoding="utf-8") as json_file:
+                json_file.write(tokenizer_config)
 
-        self.model = Model(inputs=[text_input], outputs=output)
+            train_sequences = self.tokenizer.texts_to_sequences(X_train["description"])
+            train_padded_sequences = pad_sequences(
+                train_sequences,
+                maxlen=self.max_sequence_length,
+                padding="post",
+                truncating="post",
+            )
 
-        self.model.compile(
-            optimizer="adam", loss="categorical_crossentropy", metrics=["accuracy"]
-        )
+            val_sequences = self.tokenizer.texts_to_sequences(X_val["description"])
+            val_padded_sequences = pad_sequences(
+                val_sequences,
+                maxlen=self.max_sequence_length,
+                padding="post",
+                truncating="post",
+            )
 
-        lstm_callbacks = [
-            ModelCheckpoint(
-                filepath="models/best_lstm_model.h5", save_best_only=True
-            ),  # Enregistre le meilleur modèle
-            EarlyStopping(
-                patience=3, restore_best_weights=True
-            ),  # Arrête l'entraînement si la performance ne s'améliore pas
-            TensorBoard(log_dir="logs"),  # Enregistre les journaux pour TensorBoard
-        ]
+            text_input = Input(shape=(self.max_sequence_length,))
+            embedding_layer = Embedding(input_dim=self.max_words, output_dim=128)(
+                text_input
+            )
+            lstm_layer = LSTM(128)(embedding_layer)
+            output = Dense(27, activation="softmax")(lstm_layer)
 
-        self.model.fit(
-            [train_padded_sequences],
-            tf.keras.utils.to_categorical(y_train, num_classes=27),
-            epochs=1,
-            batch_size=32,
-            validation_data=(
-                [val_padded_sequences],
-                tf.keras.utils.to_categorical(y_val, num_classes=27),
-            ),
-            callbacks=lstm_callbacks,
-        )
+            self.model = Model(inputs=[text_input], outputs=output)
+
+            self.model.compile(
+                optimizer="adam", loss="categorical_crossentropy", metrics=["accuracy"]
+            )
+
+            # Callback MLflow pour suivre les métriques à chaque époque
+            class MLflowMetricsLogger(keras.callbacks.Callback):
+                def on_epoch_end(self, epoch, logs=None):
+                    if logs is None:
+                        return
+                    # logs contient loss, accuracy, val_loss, val_accuracy, etc.
+                    metrics = {}
+                    for k, v in logs.items():
+                        try:
+                            metrics[k] = float(v)
+                        except Exception:
+                            continue
+                    if metrics:
+                        # Enregistre en tant que métriques de l'époque en cours
+                        mlflow.log_metrics(metrics, step=epoch)
+
+            lstm_callbacks = [
+                ModelCheckpoint(
+                    filepath="models/best_lstm_model.h5", save_best_only=True
+                ),  # Enregistre le meilleur modèle
+                EarlyStopping(
+                    patience=3, restore_best_weights=True
+                ),  # Arrête l'entraînement si la performance ne s'améliore pas
+                TensorBoard(log_dir="logs"),  # Enregistre les journaux pour TensorBoard
+                MLflowMetricsLogger(),
+            ]
+
+            history = self.model.fit(
+                [train_padded_sequences],
+                tf.keras.utils.to_categorical(y_train, num_classes=27),
+                epochs=5,
+                batch_size=32,
+                validation_data=(
+                    [val_padded_sequences],
+                    tf.keras.utils.to_categorical(y_val, num_classes=27),
+                ),
+                callbacks=lstm_callbacks,
+            )
+
+            # Logger les métriques finales (dernière époque)
+            try:
+                final_metrics = {}
+                for key in ["loss", "accuracy", "val_loss", "val_accuracy"]:
+                    vals = history.history.get(key)
+                    if vals:
+                        final_metrics[f"final_{key}"] = float(vals[-1])
+                if final_metrics:
+                    mlflow.log_metrics(final_metrics)
+            except Exception:
+                pass
+
+            # Logger le modèle et les artifacts
+            mlflow.keras.log_model(self.model, "lstm_model")
+            mlflow.log_artifact("models/tokenizer_config.json")
+            mlflow.log_artifact("models/best_lstm_model.h5")
 
 
 class ImageVGG16Model:
@@ -94,71 +144,148 @@ class ImageVGG16Model:
         batch_size = 32
         num_classes = 27
 
-        df_train = pd.concat([X_train, y_train.astype(str)], axis=1)
-        df_val = pd.concat([X_val, y_val.astype(str)], axis=1)
+        with mlflow.start_run(run_name="vgg16_training"):
+            mlflow.log_params({
+                "base_model": "VGG16",
+                "input_shape": (224, 224, 3),
+                "num_classes": 27,
+                "frozen_layers": True,
+                "epochs": 1,
+                "batch_size": batch_size,
+            })
 
-        # Créer un générateur d'images pour le set d'entraînement
-        train_datagen = ImageDataGenerator()  # Normalisation des valeurs de pixel
-        train_generator = train_datagen.flow_from_dataframe(
-            dataframe=df_train,
-            x_col="image_path",
-            y_col="prdtypecode",
-            target_size=(224, 224),  # Adapter à la taille d'entrée de VGG16
-            batch_size=batch_size,
-            class_mode="categorical",  # Utilisez 'categorical' pour les entiers encodés en one-hot
-            shuffle=True,
-        )
+            # S'assurer que le dossier d'artefacts existe
+            os.makedirs("models", exist_ok=True)
 
-        # Créer un générateur d'images pour le set de validation
-        val_datagen = ImageDataGenerator()  # Normalisation des valeurs de pixel
-        val_generator = val_datagen.flow_from_dataframe(
-            dataframe=df_val,
-            x_col="image_path",
-            y_col="prdtypecode",
-            target_size=(224, 224),
-            batch_size=batch_size,
-            class_mode="categorical",
-            shuffle=False,  # Pas de mélange pour le set de validation
-        )
+            # Assurer la présence d'une colonne label nommée "prdtypecode"
+            # et aligner les index entre X et y
+            y_train_series = (
+                y_train.squeeze() if isinstance(y_train, pd.DataFrame) else y_train
+            )
+            y_train_series = pd.Series(y_train_series, index=X_train.index)
+            y_train_series = y_train_series.astype(str)
+            y_train_series.name = "prdtypecode"
 
-        image_input = Input(
-            shape=(224, 224, 3)
-        )  # Adjust input shape according to your images
+            y_val_series = (
+                y_val.squeeze() if isinstance(y_val, pd.DataFrame) else y_val
+            )
+            y_val_series = pd.Series(y_val_series, index=X_val.index)
+            y_val_series = y_val_series.astype(str)
+            y_val_series.name = "prdtypecode"
 
-        vgg16_base = VGG16(
-            include_top=False, weights="imagenet", input_tensor=image_input
-        )
+            df_train = pd.concat([X_train, y_train_series], axis=1)
+            df_val = pd.concat([X_val, y_val_series], axis=1)
 
-        x = vgg16_base.output
-        x = Flatten()(x)
-        x = Dense(256, activation="relu")(x)  # Add some additional layers if needed
-        output = Dense(num_classes, activation="softmax")(x)
+            # Définir un ordre de classes stable et commun aux deux générateurs (union train/val)
+            classes = sorted(
+                list(
+                    set(df_train["prdtypecode"].unique().tolist())
+                    | set(df_val["prdtypecode"].unique().tolist())
+                )
+            )
 
-        self.model = Model(inputs=vgg16_base.input, outputs=output)
+            # Créer un générateur d'images pour le set d'entraînement
+            # Utiliser le prétraitement VGG16
+            train_datagen = ImageDataGenerator(preprocessing_function=preprocess_input)
+            train_generator = train_datagen.flow_from_dataframe(
+                dataframe=df_train,
+                x_col="image_path",
+                y_col="prdtypecode",
+                target_size=(224, 224),  # Adapter à la taille d'entrée de VGG16
+                batch_size=batch_size,
+                class_mode="categorical",  # Utilisez 'categorical' pour les entiers encodés en one-hot
+                classes=classes,
+                shuffle=True,
+            )
 
-        for layer in vgg16_base.layers:
-            layer.trainable = False
+            # Créer un générateur d'images pour le set de validation
+            val_datagen = ImageDataGenerator(preprocessing_function=preprocess_input)
+            val_generator = val_datagen.flow_from_dataframe(
+                dataframe=df_val,
+                x_col="image_path",
+                y_col="prdtypecode",
+                target_size=(224, 224),
+                batch_size=batch_size,
+                class_mode="categorical",
+                classes=classes,
+                shuffle=False,  # Pas de mélange pour le set de validation
+            )
 
-        self.model.compile(
-            optimizer="adam", loss="categorical_crossentropy", metrics=["accuracy"]
-        )
+            # Logger la correspondance des classes (indice -> label)
+            try:
+                mlflow.log_dict(train_generator.class_indices, "vgg16_class_indices.json")
+            except Exception:
+                pass
 
-        vgg_callbacks = [
-            ModelCheckpoint(
-                filepath="models/best_vgg16_model.h5", save_best_only=True
-            ),  # Enregistre le meilleur modèle
-            EarlyStopping(
-                patience=3, restore_best_weights=True
-            ),  # Arrête l'entraînement si la performance ne s'améliore pas
-            TensorBoard(log_dir="logs"),  # Enregistre les journaux pour TensorBoard
-        ]
+            image_input = Input(
+                shape=(224, 224, 3)
+            )  # Adjust input shape according to your images
 
-        self.model.fit(
-            train_generator,
-            epochs=1,
-            validation_data=val_generator,
-            callbacks=vgg_callbacks,
-        )
+            vgg16_base = VGG16(
+                include_top=False, weights="imagenet", input_tensor=image_input
+            )
+
+            x = vgg16_base.output
+            x = Flatten()(x)
+            x = Dense(256, activation="relu")(x)  # Add some additional layers if needed
+            output = Dense(num_classes, activation="softmax")(x)
+
+            self.model = Model(inputs=vgg16_base.input, outputs=output)
+
+            for layer in vgg16_base.layers:
+                layer.trainable = False
+
+            self.model.compile(
+                optimizer="adam", loss="categorical_crossentropy", metrics=["accuracy"]
+            )
+
+            # Callback MLflow pour suivre les métriques à chaque époque
+            class MLflowMetricsLogger(keras.callbacks.Callback):
+                def on_epoch_end(self, epoch, logs=None):
+                    if logs is None:
+                        return
+                    metrics = {}
+                    for k, v in logs.items():
+                        try:
+                            metrics[k] = float(v)
+                        except Exception:
+                            continue
+                    if metrics:
+                        mlflow.log_metrics(metrics, step=epoch)
+
+            vgg_callbacks = [
+                ModelCheckpoint(
+                    filepath="models/best_vgg16_model.h5", save_best_only=True
+                ),  # Enregistre le meilleur modèle
+                EarlyStopping(
+                    patience=3, restore_best_weights=True
+                ),  # Arrête l'entraînement si la performance ne s'améliore pas
+                TensorBoard(log_dir="logs"),  # Enregistre les journaux pour TensorBoard
+                MLflowMetricsLogger(),
+            ]
+
+            history = self.model.fit(
+                train_generator,
+                epochs=1,
+                validation_data=val_generator,
+                callbacks=vgg_callbacks,
+            )
+
+            # Évaluer et logger les métriques finales sur la validation
+            try:
+                eval_res = self.model.evaluate(val_generator, verbose=0)
+                # eval_res correspond à [loss, accuracy] selon self.model.compile(...)
+                if isinstance(eval_res, (list, tuple)) and len(eval_res) >= 2:
+                    mlflow.log_metrics({
+                        "final_val_loss": float(eval_res[0]),
+                        "final_val_accuracy": float(eval_res[1])
+                    })
+            except Exception:
+                pass
+
+            # Logger le modèle et les artifacts spécifiques à VGG16
+            mlflow.keras.log_model(self.model, "vgg16_model")
+            mlflow.log_artifact("models/best_vgg16_model.h5")
 
 
 class concatenate:
@@ -216,8 +343,7 @@ class concatenate:
         target_size = (
             224,
             224,
-            3,
-        )  # Taille cible pour le modèle VGG16, ajustez selon vos besoins
+        )  # Taille cible attendue par load_img pour VGG16
 
         images_train = new_X_train["image_path"].apply(
             lambda x: self.preprocess_image(x, target_size)
@@ -226,8 +352,7 @@ class concatenate:
         images_train = tf.convert_to_tensor(images_train.tolist(), dtype=tf.float32)
 
         lstm_proba = lstm_model.predict([train_padded_sequences])
-
-        vgg16_proba = vgg16_model.predict([images_train])
+        vgg16_proba = vgg16_model.predict(images_train)
 
         return lstm_proba, vgg16_proba, new_y_train
 

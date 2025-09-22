@@ -88,7 +88,6 @@ data/preprocessed/**
 !data/preprocessed/*.dvc
 !data/preprocessed/*.csv
 
-docker-compose.yml
 # Mac OS-specific storage files
 .DS_Store
 
@@ -113,5 +112,9 @@ artifacts/**
 # /nltk_data
 nltk_data/
 
+# /mlruns
+mlruns/**
+
 # Autres
 tmp/
+

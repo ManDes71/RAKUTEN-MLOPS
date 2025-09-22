@@ -7,12 +7,18 @@ from models.train_model import TextLSTMModel, ImageVGG16Model, concatenate
 from tensorflow import keras
 import tensorflow as tf
 import logging
+import mlflow
+import mlflow.tensorflow
+import mlflow.keras
+
 
 MODELS_DIR = os.environ.get("MODELS_DIR", "models")
 ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", "artifacts")
 
 logger = logging.getLogger(__name__)
 logger.info('training models')
+mlflow.set_tracking_uri("http://mlflow:5000")  # Service docker
+mlflow.set_experiment(os.environ.get("MLFLOW_EXPERIMENT_NAME", "rakuten_classification"))
 
 def load_entries(file_path = ARTIFACTS_DIR):
     print("load entries")

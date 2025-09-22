@@ -4,6 +4,7 @@ import pickle, argparse
 import json
 import subprocess
 from pathlib import Path
+import mlflow
 
 # 1) import / copy
 from src.data.import_raw_data import main as import_raw_main  # va remplir data/raw

@@ -17,6 +17,8 @@ import io
 import base64
 import asyncio
 from pathlib import Path
+# Ajouts pour tracker les prédictions
+import mlflow.pyfunc
 
 # Import des modules de votre pipeline
 from src.models.model_loader import ModelLoader
@@ -33,6 +35,9 @@ http://localhost:8000/docs
 # Configuration des logs
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Configuration MLflow
+mlflow.set_tracking_uri("http://mlflow:5000")
 
 # Configuration
 MODELS_DIR = os.getenv("MODELS_DIR", "models")
@@ -160,29 +165,42 @@ async def predict_text(request: TextPredictionRequest):
         import time
         start_time = time.time()
         
-        # Preprocessing du texte
-        if request.preprocess:
-            processed_text = await asyncio.to_thread(
-                text_preprocessor.preprocess_text, 
-                request.text
+        with mlflow.start_run(run_name="prediction", nested=True):
+            mlflow.log_params({
+                "prediction_type": "text_only",
+                "preprocess": request.preprocess
+            })
+            # Preprocessing du texte
+            if request.preprocess:
+                processed_text = await asyncio.to_thread(
+                    text_preprocessor.preprocess_text, 
+                    request.text
+                )
+            else:
+                processed_text = request.text
+            
+            # Prédiction
+            prediction, probabilities = await asyncio.to_thread(
+                model_loader.predict_text,
+                processed_text
             )
-        else:
-            processed_text = request.text
-        
-        # Prédiction
-        prediction, probabilities = await asyncio.to_thread(
-            model_loader.predict_text,
-            processed_text
-        )
-        
-        processing_time = time.time() - start_time
-        
-        return PredictionResponse(
-            prediction=prediction,
-            confidence=float(np.max(probabilities)),
-            probabilities={str(i): float(prob) for i, prob in enumerate(probabilities)},
-            processing_time=processing_time
-        )
+            
+            processing_time = time.time() - start_time
+
+            # Logger les métriques de prédiction
+            mlflow.log_metrics({
+                "confidence": float(np.max(probabilities)),
+                "processing_time": processing_time
+            })
+            # Logger le texte d'entrée (attention à la privacy)
+            mlflow.log_text(request.text[:100], "input_sample.txt")
+            
+            return PredictionResponse(
+                prediction=prediction,
+                confidence=float(np.max(probabilities)),
+                probabilities={str(i): float(prob) for i, prob in enumerate(probabilities)},
+                processing_time=processing_time
+            )
         
     except Exception as e:
         logger.error(f"Erreur lors de la prédiction: {str(e)}")

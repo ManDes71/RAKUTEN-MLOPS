@@ -182,4 +182,64 @@ docker build -f docker/Dockerfile.api -t docker-api .
 
 docker run --rm -p 8000:8000  -v "$PWD/models:/app/models"   -v "$PWD/artifacts:/app/artifacts"    docker-api
 
+---
+---
+## ▶️ Exécution cocker-compose avec MLFlow 
 
+docker-compose build train
+docker-compose run --rm train text
+
+docker-compose run --rm predict
+
+# Test d'entraînement complet (LSTM + VGG16 + Concatenate)
+docker-compose run --rm train all
+
+
+docker-compose build traingpu
+docker-compose --profile gpu run --rm traingpu all
+
+-------
+-------
+-------
+# Test d'entraînement image seule (VGG16)
+docker-compose run --rm train image
+
+# Test d'entraînement concatenation seule
+docker-compose run --rm train concatenate
+
+
+# Si vous avez un GPU disponible
+docker-compose --profile gpu run --rm traingpu all
+
+# Lancer l'API
+docker-compose up -d api
+
+# Tester les endpoints (depuis un autre terminal)
+curl -X POST "http://localhost:8080/predict/text" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Smartphone Apple iPhone 14 Pro", "preprocess": true}'
+
+# Interface Swagger
+# http://localhost:8080/docs
+
+# Test avec différents paramètres (modifiez le code avant)
+docker-compose run --rm train text  # epochs=1, batch_size=32
+# Puis modifiez et relancez
+docker-compose run --rm train text  # epochs=5, batch_size=64
+
+
+Tests d'intégration complète
+6. Pipeline complet :
+
+# 1. Preprocessing
+docker-compose run --rm preprocessing copy
+docker-compose run --rm preprocessing features
+
+# 2. Training
+docker-compose run --rm train all
+
+# 3. Prediction
+docker-compose run --rm predict
+
+# 4. API
+docker-compose up -d api

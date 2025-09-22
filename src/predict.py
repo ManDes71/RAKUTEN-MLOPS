@@ -9,6 +9,7 @@ import json
 from tensorflow import keras
 import pandas as pd
 import argparse
+import mlflow
 
 
 
@@ -103,17 +104,34 @@ def main():
         imagepath = args.images_path,
     )
 
+    mlflow.set_tracking_uri("http://mlflow:5000")  # Service docker
+
+    with mlflow.start_run(run_name="batch_prediction"):
+        # Logger les paramètres de prédiction
+        mlflow.log_params({
+            "prediction_mode": "batch",
+            "model_version": "latest"
+        })
+
     # Création de l'instance Predict et exécution de la prédiction
-    predictions = predictor.predict()
+        predictions = predictor.predict()
 
-    # Affichage des prédictions dans la console
-    print("Prédictions :")
-    for key, value in predictions.items():
-        print(f"Index {key} : {value}")
+        # Logger les résultats
+        mlflow.log_metrics({
+            "total_predictions": len(predictions)
+        })
+        
 
-    # Sauvegarde des prédictions
-    with open("data/preprocessed/predictions.json", "w", encoding="utf-8") as json_file:
-        json.dump(predictions, json_file, indent=2)
+        # Affichage des prédictions dans la console
+        print("Prédictions :")
+        for key, value in predictions.items():
+            print(f"Index {key} : {value}")
+
+        # Sauvegarde des prédictions
+        with open("data/preprocessed/predictions.json", "w", encoding="utf-8") as json_file:
+            json.dump(predictions, json_file, indent=2)
+
+        mlflow.log_artifact("data/preprocessed/predictions.json")
 
 
 if __name__ == "__main__":
