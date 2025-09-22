@@ -13,7 +13,7 @@ x-default-env: &default-env
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   MLFLOWTRACKING_URI: http://mlflow:5000
   MLFLOW_EXPERIMENT_NAME: rakuten_classification
-  
+
 
 networks:
   rakuten-net:
@@ -37,7 +37,7 @@ services:
     environment:
       <<: *default-env
     networks: [rakuten-net]
-    
+
   # --------- 1) PREPROCESSING ----------
   preprocessing:
     build:
@@ -122,8 +122,6 @@ services:
       timeout: 5s
       retries: 5
     profiles: ["cpu"]   # par défaut avec le profil CPU
-    # Si tu préfères que predict dépende du traingpu quand tu es en GPU, lance-le avec --profile gpu
-    # et utilise 'depends_on' conditionnel en deux commandes (voir mode d’emploi).
 
   # --------- 5) API (FastAPI/Uvicorn) --
   api:
