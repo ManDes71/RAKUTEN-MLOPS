@@ -198,6 +198,8 @@ docker-compose run --rm train all
 docker-compose build traingpu
 docker-compose --profile gpu run --rm traingpu all
 
+http://localhost:5000
+
 -------
 -------
 -------
