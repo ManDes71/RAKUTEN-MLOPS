@@ -1,25 +1,36 @@
 import pandas as pd
 import os
 import argparse
+import subprocess
+
+def run_cmd(cmd: str):
+    """Exécute une commande shell et lève une erreur si exit code != 0"""
+    print(f"▶️  Exécution : {cmd}")
+    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"❌ Erreur lors de l'exécution du docker preprocessing :\n{result.stderr}")
+    return result
 
 def test_preprocess(input_path, output_path):
     # Exécuter le docker de prétraitement
-    cmd = f"docker run --rm \
-        -v {input_path}:/app/data/raw \
-        -v {output_path}:/app/data/preprocessed \
-        docker-preprocessing"
-    print(f"Exécution : {cmd}")
-    os.system(cmd)
+    cmd = (
+        f"docker run --rm "
+        f"-v {input_path}:/app/data/raw "
+        f"-v {output_path}:/app/data/preprocessed "
+        f"docker-preprocessing"
+    )
+    run_cmd(cmd)
 
     # Vérifier que les fichiers prétraités existent
     expected_files = ["X_train_update.csv", "X_test_update.csv", "Y_train_CVw08PX.csv"]
     for file in expected_files:
         file_path = os.path.join(output_path, file)
-        assert os.path.exists(file_path), f"Le fichier {file} n'existe pas dans {output_path} !"
+        assert os.path.exists(file_path), f"❌ Le fichier {file} est manquant dans {output_path} !"
+        assert os.path.getsize(file_path) > 0, f"❌ Le fichier {file} est vide !"
 
-    # Charger un fichier pour vérifier son contenu
+    # Vérifier un contenu minimal
     df = pd.read_csv(os.path.join(output_path, "X_train_update.csv"))
-    assert not df.empty, "Le fichier X_train_update.csv est vide !"
+    assert not df.empty, "❌ X_train_update.csv est vide après lecture !"
     print("✅ Test de prétraitement réussi !")
 
 if __name__ == "__main__":

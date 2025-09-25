@@ -1,73 +1,33 @@
 FROM python:3.10-slim
 
 WORKDIR /app
-ENV PIP_NO_CACHE_DIR=1 \
+ENV PYTHONPATH=/app:/app/src \
+    PIP_NO_CACHE_DIR=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app:/app/src
+    PYTHONUNBUFFERED=1
 
 # Dépendances système minimales
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git wget ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
-# Dépendances Python (adapte si tu as déjà un requirements.txt)
+# Dépendances Python
 COPY requirements.preprocessing.txt /app/requirements.txt
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r requirements.txt nltk
+    pip install --no-cache-dir -r requirements.txt
 
-# Copier et exécuter le script NLTK
+# Setup NLTK (léger)
 COPY scripts/setup_nltk.py /tmp/setup_nltk.py
 RUN python /tmp/setup_nltk.py && rm /tmp/setup_nltk.py
-
-  # docker/Dockerfile.preprocessing
 ENV NLTK_DATA=/usr/local/share/nltk_data
-RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords    
 
-# Code
-COPY . /app
+# Code utile uniquement
+COPY src /app/src
+COPY pipelines /app/pipelines
 
-# Dossiers montés depuis l’hôte
+# Volumes partagés
 VOLUME ["/app/data", "/app/artifacts", "/app/models"]
 
-# Variables utiles (surchargées au run si besoin)
-ENV RAW_DIR="data/raw" \
-    PREPROC_DIR="data/preprocessed" \
-    ARTIFACTS_DIR="artifacts"  \
-    BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/"
-    
-
+# Script par défaut
 ENTRYPOINT ["python", "pipelines/preprocess.py"]
-CMD ["all"] 
-
-
-
-# Build
-#docker build -f docker/Dockerfile.preprocessing -t docker-preprocessing .
-#
-# sudo rm -rf data/raw
-# sudo rm -rf data/preprocessed
-# mkdir -p data/raw
-#
-## Run (réseau requis pour S3 + NLTK)
-#docker run --rm \
-#   -u $(id -u):$(id -g) \
-#  -v "$PWD/data:/app/data" \
-#  -v "$PWD/artifacts:/app/artifacts" \
-#  -v "$PWD/models:/app/models" \ 
-#  -e ASSUME_YES=1 \
-#  -e SKIP_IMAGES=1 \
-#  -e RAW_DIR="data/raw" \
-#  -e PREPROC_DIR="data/preprocessed" \
-#  -e ARTIFACTS_DIR="artifacts" \
-#  docker-preprocessing
-#  docker-preprocessing copy
-#  docker-preprocessing features
-#
-#
-#    -e BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/" \
-#  -e RAW_DIR="data/raw" \
-#  -e PREPROC_DIR="data/preprocessed" \
-#  -e ARTIFACTS_DIR="artifacts"
-
-
+CMD ["all"]

@@ -1,45 +1,27 @@
 FROM python:3.10-slim
 
 WORKDIR /app
+ENV PYTHONPATH=/app:/app/src \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-# Installer Docker CLI et DinD
-RUN apt-get update && apt-get install -y \
-    curl \
-    git \
-    && curl -fsSL https://get.docker.com | sh \
-    && rm -rf /var/lib/apt/lists/*
+# Dépendances système minimales
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git wget ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
-# Copier les fichiers nécessaires
+# Installer les dépendances nécessaires aux tests
 COPY requirements.test.txt /app/requirements.txt
-COPY scripts/test_preprocess.py /app/
-COPY scripts/test_train.py /app/
-COPY scripts/test_predict.py /app/
-COPY scripts/run_tests.sh /app/
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir -r requirements.txt  
 
-# Installer les dépendances Python
-RUN pip install --no-cache-dir -r requirements.txt
+# Copier uniquement ce qui est utile pour les tests
+COPY scripts /app/scripts
+COPY src /app/src
 
-# Rendre le script exécutable
-RUN chmod +x /app/run_tests.sh
+# Volumes pour partager data, models, predictions
+VOLUME ["/app/data", "/app/models", "/app/predictions"]
 
-# Point d'entrée
-ENTRYPOINT ["/app/run_tests.sh"]
-
-# 1) Monter les Docker localement : docker-preprocessing, docker-train, et docker-predict
-
-# docker build -f docker/Dockerfile.preprocessing -t docker-preprocessing .
-# docker build -f docker/Dockerfile.train -t docker-train .
-# docker build -f docker/Dockerfile.predict -t docker-predict .
-
-# 2) Lancer le docker test
-
-# docker build -f docker/Dockerfile.test -t docker-test .
-
-# docker run --rm \
-#   --privileged \
-#   -v /var/run/docker.sock:/var/run/docker.sock \
-#   -v $(pwd)/data/raw:/app/data/raw \
-#   -v $(pwd)/data/preprocessed:/app/data/preprocessed \
-#   -v $(pwd)/models:/app/models \
-#   -v $(pwd)/predictions:/app/predictions \
-#   docker-test
+# Commande par défaut : exécuter pytest sur les scripts de test
+ENTRYPOINT ["pytest", "-v", "/app/scripts"]
