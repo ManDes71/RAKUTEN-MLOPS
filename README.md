@@ -189,12 +189,10 @@ docker run --rm -p 8000:8000  -v "$PWD/models:/app/models"   -v "$PWD/artifacts:
 docker-compose build train
 docker-compose run --rm train text
 
-docker-compose run --rm predict
-
 # Test d'entraînement complet (LSTM + VGG16 + Concatenate)
 docker-compose run --rm train all
 
-
+# Test d'entraînement complet (LSTM + VGG16 + Concatenate) avec GPU
 docker-compose build traingpu
 docker-compose --profile gpu run --rm traingpu all
 
