@@ -153,7 +153,7 @@ docker run --rm -u $(id -u):$(id -g) \
   docker-preprocessing
 ```
 
-## ▶️ Exécution : docker-train
+### ▶️ Exécution : docker-train
 ---
 #### version cpu
 
@@ -189,10 +189,9 @@ docker run --rm -p 8000:8000  -v "$PWD/models:/app/models"   -v "$PWD/artifacts:
 docker-compose build train
 docker-compose run --rm train text
 
-# Test d'entraînement complet (LSTM + VGG16 + Concatenate)
+#### Test d'entraînement complet (LSTM + VGG16 + Concatenate)
 docker-compose run --rm train all
-
-# Test d'entraînement complet (LSTM + VGG16 + Concatenate) avec GPU
+#### Test d'entraînement complet (LSTM + VGG16 + Concatenate) avec GPU
 docker-compose build traingpu
 docker-compose --profile gpu run --rm traingpu all
 
@@ -201,45 +200,47 @@ http://localhost:5000
 -------
 -------
 -------
-# Test d'entraînement image seule (VGG16)
+#### Test d'entraînement image seule (VGG16)
 docker-compose run --rm train image
 
-# Test d'entraînement concatenation seule
+#### Test d'entraînement concatenation seule
 docker-compose run --rm train concatenate
 
 
-# Si vous avez un GPU disponible
+#### Si vous avez un GPU disponible
 docker-compose --profile gpu run --rm traingpu all
 
-# Lancer l'API
+#### Lancer l'API
 docker-compose up -d api
 
-# Tester les endpoints (depuis un autre terminal)
+#### Tester les endpoints (depuis un autre terminal)
 curl -X POST "http://localhost:8080/predict/text" \
   -H "Content-Type: application/json" \
   -d '{"text": "Smartphone Apple iPhone 14 Pro", "preprocess": true}'
 
-# Interface Swagger
-# http://localhost:8080/docs
+#### Interface Swagger
+ http://localhost:8080/docs
 
-# Test avec différents paramètres (modifiez le code avant)
+#### Test avec différents paramètres (modifiez le code avant)
 docker-compose run --rm train text  # epochs=1, batch_size=32
-# Puis modifiez et relancez
+#### Puis modifiez et relancez
 docker-compose run --rm train text  # epochs=5, batch_size=64
 
 
 Tests d'intégration complète
 6. Pipeline complet :
 
-# 1. Preprocessing
+#### 1. Preprocessing
 docker-compose run --rm preprocessing copy
 docker-compose run --rm preprocessing features
 
-# 2. Training
+#### 2. Training
 docker-compose run --rm train all
+docker-compose run --rm traingpu all
 
-# 3. Prediction
+
+#### 3. Prediction
 docker-compose run --rm predict
 
-# 4. API
+#### 4. API
 docker-compose up -d api
