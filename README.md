@@ -191,6 +191,7 @@ docker-compose run --rm train text
 
 #### Test d'entraînement complet (LSTM + VGG16 + Concatenate)
 docker-compose run --rm train all
+
 #### Test d'entraînement complet (LSTM + VGG16 + Concatenate) avec GPU
 docker-compose build traingpu
 docker-compose --profile gpu run --rm traingpu all
