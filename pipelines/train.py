@@ -34,10 +34,17 @@ else:
 
 def load_entries(file_path = ARTIFACTS_DIR):
     print("load entries")
+    print(f"🔍 DEBUG - Loading artifacts from: {file_path}")
+    print(f"🔍 DEBUG - Current working directory: {os.getcwd()}")
+    
     X_train = load(Path(file_path) / "X_train.pkl")
     y_train = load(Path(file_path) / "y_train.pkl")
     X_val = load(Path(file_path) / "X_val.pkl")
     y_val = load(Path(file_path) / "y_val.pkl")
+    
+    print(f"🔍 DEBUG - X_train shape: {X_train.shape}")
+    print(f"🔍 DEBUG - X_train columns: {X_train.columns.tolist() if hasattr(X_train, 'columns') else 'N/A'}")
+    
     return X_train, y_train, X_val, y_val
 
 def text_train(X_train, y_train, X_val, y_val):
@@ -48,8 +55,19 @@ def text_train(X_train, y_train, X_val, y_val):
 
 def image_train(X_train, y_train, X_val, y_val):
     print("Training VGG")
+    
+    # Debug: vérifier les chemins d'images
+    print(f"🔍 DEBUG - Colonnes de X_train: {X_train.columns.tolist()}")
+    if 'image_path' in X_train.columns:
+        print(f"🔍 DEBUG - Premiers chemins d'images dans X_train:")
+        for idx, path in enumerate(X_train['image_path'].head(5)):
+            import os
+            exists = os.path.exists(path) if isinstance(path, str) else False
+            print(f"   [{idx}] {path} - Exists: {exists}")
+    
     # Train VGG16 model
     image_vgg16_model = ImageVGG16Model()
+    print("Training VGG16 preprocess_and_fit")
     image_vgg16_model.preprocess_and_fit(X_train, y_train, X_val, y_val)
     print("Finished training VGG")
 

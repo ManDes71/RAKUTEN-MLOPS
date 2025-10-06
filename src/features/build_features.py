@@ -25,10 +25,12 @@ def _ensure_nltk():
             nltk.download(pkg, download_dir=nltd)
 
 class DataImporter:
-    def __init__(self, filepath="data/preprocessed"):
+    def __init__(self, filepath="data/preprocessed", models_dir="models"):
         self.filepath = filepath
+        self.models_dir = models_dir
 
     def load_data(self):
+        print(f"▶️ load_data")
         data = pd.read_csv(f"{self.filepath}/X_train_update.csv")
         data["description"] = data["designation"] + str(data["description"])
         data = data.drop(["Unnamed: 0", "designation"], axis=1)
@@ -40,8 +42,24 @@ class DataImporter:
         }
         target["prdtypecode"] = target["prdtypecode"].replace(modalite_mapping)
 
-        with open("models/mapper.pkl", "wb") as fichier:
-            pickle.dump(modalite_mapping, fichier)
+        # Créer le dossier models s'il n'existe pas
+        os.makedirs(self.models_dir, exist_ok=True)
+        
+        # Créer le mapper inversé pour les prédictions (indice -> nom de classe)
+        inverse_mapper = {str(i): modalite for modalite, i in modalite_mapping.items()}
+        
+        mapper_path = os.path.join(self.models_dir, "mapper.pkl")
+        print(f"▶️  Sauvegarde mapper → {mapper_path}")
+        
+        try:
+            with open(mapper_path, "wb") as fichier:
+                pickle.dump(inverse_mapper, fichier)
+            print("✅ Mapper PKL sauvegardé avec succès")
+            print(f"✅ Mapper contient {len(inverse_mapper)} classes : {list(inverse_mapper.keys())}")
+            
+            
+        except Exception as e:
+            print(f"❌ Erreur lors de la sauvegarde du mapper: {e}")
 
         df = pd.concat([data, target], axis=1)
 

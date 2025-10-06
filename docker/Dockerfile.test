@@ -1,4 +1,4 @@
-FROM python:3.10-slim
+FROM python:3.11-slim
 
 WORKDIR /app
 ENV PYTHONPATH=/app:/app/src \
@@ -23,5 +23,5 @@ COPY src /app/src
 # Volumes pour partager data, models, predictions
 VOLUME ["/app/data", "/app/models", "/app/predictions"]
 
-# Commande par défaut : exécuter pytest sur les scripts de test
-ENTRYPOINT ["pytest", "-v", "/app/scripts"]
+# Commande par défaut : exécuter pytest sur les scripts de test (peut être surchargée par docker-compose)
+CMD ["python", "-m", "pytest", "-v", "/app/scripts"]

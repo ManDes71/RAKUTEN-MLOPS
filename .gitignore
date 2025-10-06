@@ -117,4 +117,6 @@ nltk_data/
 tmp/
 mlruns/
 predictions/
+docker-compose2.yml
+
 

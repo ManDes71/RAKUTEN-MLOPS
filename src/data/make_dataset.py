@@ -15,7 +15,7 @@ def main(input_filepath, output_filepath):
 
     # Utilisez shutil.copytree pour copier récursivement le contenu du dossier source vers le dossier de destination
     # Si le dossier de destination existe déjà, il sera remplacé.
-    shutil.copytree(input_filepath, output_filepath, ignore=ignore_patterns('*.dvc', '.dvc', '.git', '*.lock'))
+    shutil.copytree(input_filepath, output_filepath, ignore=ignore_patterns('*.dvc', '.dvc', '.git', '*.lock'), dirs_exist_ok=True)
 
     logger = logging.getLogger(__name__)
     logger.info('making final data set from raw data')

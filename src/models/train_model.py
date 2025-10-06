@@ -97,6 +97,17 @@ class ImageVGG16Model:
         df_train = pd.concat([X_train, y_train.astype(str)], axis=1)
         df_val = pd.concat([X_val, y_val.astype(str)], axis=1)
 
+        # Debug: vérifier les chemins d'images
+        print(f"🔍 DEBUG VGG16 - df_train shape: {df_train.shape}")
+        print(f"🔍 DEBUG VGG16 - df_train columns: {df_train.columns.tolist()}")
+        if 'image_path' in df_train.columns:
+            print(f"🔍 DEBUG VGG16 - Premiers chemins d'images:")
+            for idx in range(min(5, len(df_train))):
+                path = df_train.iloc[idx]['image_path']
+                import os
+                exists = os.path.exists(path) if isinstance(path, str) else False
+                print(f"   [{idx}] {path} - Exists: {exists}")
+
         # Créer un générateur d'images pour le set d'entraînement
         train_datagen = ImageDataGenerator()  # Normalisation des valeurs de pixel
         train_generator = train_datagen.flow_from_dataframe(

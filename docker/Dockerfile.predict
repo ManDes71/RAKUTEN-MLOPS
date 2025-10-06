@@ -1,4 +1,4 @@
-FROM python:3.10-slim
+FROM python:3.11.10-slim-bookworm
 
 WORKDIR /app
 ENV PIP_NO_CACHE_DIR=1 \
@@ -19,7 +19,7 @@ RUN pip install --upgrade pip setuptools wheel && \
 # Code
 COPY src /app/src
 COPY pipelines /app/pipelines
-COPY models/ /app/models/
+# Note: models/ sera fourni via volume mount, pas copié dans l'image
 
 # Volumes (données, modèles, prédictions)
 VOLUME ["/app/data", "/app/artifacts", "/app/models", "/app/predictions"]

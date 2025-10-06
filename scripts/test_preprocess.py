@@ -12,21 +12,19 @@ def run_cmd(cmd: str):
     return result
 
 def test_preprocess(input_path, output_path):
-    # Exécuter le docker de prétraitement
-    cmd = (
-        f"docker run --rm "
-        f"-v {input_path}:/app/data/raw "
-        f"-v {output_path}:/app/data/preprocessed "
-        f"docker-preprocessing"
-    )
-    run_cmd(cmd)
-
+    # Vérifier que le preprocessing a été exécuté correctement
+    # (pas besoin de relancer le container, il a déjà été exécuté par le pipeline)
+    
+    print(f"🔍 Vérification du preprocessing dans {output_path}")
+    
     # Vérifier que les fichiers prétraités existent
     expected_files = ["X_train_update.csv", "X_test_update.csv", "Y_train_CVw08PX.csv"]
     for file in expected_files:
         file_path = os.path.join(output_path, file)
         assert os.path.exists(file_path), f"❌ Le fichier {file} est manquant dans {output_path} !"
         assert os.path.getsize(file_path) > 0, f"❌ Le fichier {file} est vide !"
+    
+    print(f"✅ Test preprocessing réussi : {len(expected_files)} fichiers trouvés")
 
     # Vérifier un contenu minimal
     df = pd.read_csv(os.path.join(output_path, "X_train_update.csv"))

@@ -13,13 +13,14 @@ from src.features.build_features import DataImporter, TextPreprocessor, ImagePre
 RAW_DIR = os.environ.get("RAW_DIR", "data/raw")
 PREPROC_DIR = os.environ.get("PREPROC_DIR", "data/preprocessed")
 ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", "artifacts")
+MODELS_DIR = os.environ.get("MODELS_DIR", "models")
 
 
 def ensure_dirs(clean_preproc: bool = False):
     """Crée les dossiers de base. Nettoie PREPROC_DIR seulement si demandé."""
     os.makedirs(RAW_DIR, exist_ok=True)
     os.makedirs(ARTIFACTS_DIR, exist_ok=True)
-    os.makedirs("models", exist_ok=True)
+    os.makedirs(MODELS_DIR, exist_ok=True)
     print(clean_preproc)
     if clean_preproc and os.path.exists(PREPROC_DIR):
         shutil.rmtree(PREPROC_DIR)
@@ -57,11 +58,22 @@ def step_2_copy_raw_to_preprocessed():
         ["python", "-m", "src.data.make_dataset", RAW_DIR, PREPROC_DIR],
         check=True
     )
+    # 🔍 VÉRIFICATION APRÈS COPIE
+    print(f"🔍 Fichiers dans {PREPROC_DIR} après copie :")
+    if os.path.exists(PREPROC_DIR):
+        for item in os.listdir(PREPROC_DIR):
+            item_path = os.path.join(PREPROC_DIR, item)
+            if os.path.isfile(item_path):
+                size = os.path.getsize(item_path)
+                print(f"   - {item} ({size} bytes)")
+            else:
+                print(f"   - {item}/ (dossier)")
 
 def step_3_build_features_and_dump():
     # Charge depuis data/preprocessed, split et prétraite (texte + images), puis sauvegarde artefacts
     print(f"▶️  Features → artifacts ({ARTIFACTS_DIR})")
-    importer = DataImporter(filepath=PREPROC_DIR)
+    print(f"▶️  Features → modeles ({MODELS_DIR})")
+    importer = DataImporter(filepath=PREPROC_DIR, models_dir=MODELS_DIR)
     df = importer.load_data()  # écrit models/mapper.pkl au passage
     X_train, X_val, X_test, y_train, y_val, y_test = importer.split_train_test(df)
 
@@ -97,6 +109,23 @@ def step_3_build_features_and_dump():
             f.write(text_pre.tokenizer.to_json())
 
     print(f" Prétraitement terminé. Artefacts dans: {ARTIFACTS_DIR}")
+    
+    # 🔍 VÉRIFICATION FINALE
+    print(f"🔍 État final de {PREPROC_DIR} :")
+    if os.path.exists(PREPROC_DIR):
+        for item in os.listdir(PREPROC_DIR):
+            item_path = os.path.join(PREPROC_DIR, item)
+            if os.path.isfile(item_path):
+                size = os.path.getsize(item_path)
+                print(f"   - {item} ({size} bytes)")
+            else:
+                print(f"   - {item}/ (dossier)")
+    
+    x_train_path = os.path.join(PREPROC_DIR, "X_train_update.csv")
+    if os.path.exists(x_train_path):
+        print(f"✅ X_train_update.csv existe ({os.path.getsize(x_train_path)} bytes)")
+    else:
+        print(f"❌ X_train_update.csv MANQUANT !")
 
 def main():
     parser = argparse.ArgumentParser(description="Preprocessing pipeline")
@@ -109,8 +138,8 @@ def main():
     print("clean_preproc : ",clean_preproc)
     ensure_dirs(clean_preproc=clean_preproc)
 
-    if args.step in ("all","import"):
-        step_1_import()
+    #if args.step in ("all","import"):
+    #    step_1_import()
     if args.step in ("all","copy","2"):
         step_2_copy_raw_to_preprocessed()
     if args.step in ("all","features","3"):

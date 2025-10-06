@@ -10,15 +10,11 @@ def run_cmd(cmd: str):
     return result
 
 def test_train(data_path, model_path):
-    # Exécuter le docker d'entraînement
-    cmd = (
-        f"docker run --rm "
-        f"-v {data_path}:/app/data/preprocessed "
-        f"-v {model_path}:/app/models "
-        f"docker-train"
-    )
-    run_cmd(cmd)
-
+    # Vérifier que l'entraînement a été exécuté correctement
+    # (pas besoin de relancer le container, il a déjà été exécuté par le pipeline)
+    
+    print(f"🔍 Vérification des modèles dans {model_path}")
+    
     # Vérifier que les modèles sont générés
     expected_models = ["best_lstm_model.h5", "best_vgg16_model.h5", "concatenate.h5"]
     for model in expected_models:
@@ -26,7 +22,7 @@ def test_train(data_path, model_path):
         assert os.path.exists(model_path_full), f"❌ Modèle manquant : {model}"
         assert os.path.getsize(model_path_full) > 0, f"❌ Modèle {model} vide !"
 
-    print("✅ Test d'entraînement réussi !")
+    print(f"✅ Test d'entraînement réussi : {len(expected_models)} modèles trouvés !")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
