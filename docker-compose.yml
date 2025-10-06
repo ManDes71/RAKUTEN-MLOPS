@@ -1,0 +1,80 @@
+#version: "3.9"
+
+services:
+  preprocess:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.preprocessing
+    image: docker-preprocessing
+    user: "${UID}:${GID}"
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
+    environment:
+      RAW_DIR: "data/raw"
+      PREPROC_DIR: "data/preprocessed"
+      ARTIFACTS_DIR: "artifacts"
+
+  train:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.train
+    image: docker-train
+    user: "${UID}:${GID}"
+    depends_on:
+      - preprocess
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
+
+  train-gpu:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.traingpu
+    image: docker-train-gpu
+    user: "${UID}:${GID}"
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: [gpu]
+    depends_on:
+      - preprocess
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
+
+  predict:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.predict
+    image: docker-predict
+    user: "${UID}:${GID}"
+    depends_on:
+      - preprocess
+      - train
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./predictions:/app/predictions
+
+  test:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    image: docker-test
+    user: "${UID}:${GID}"
+    depends_on:
+      - preprocess
+      - train
+      - predict
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./predictions:/app/predictions
+      - ./scripts:/app/scripts
+    command: ["python", "-m", "pytest", "-v", "/app/scripts"]
