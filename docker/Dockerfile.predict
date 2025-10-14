@@ -14,7 +14,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Dépendances Python
 COPY requirements.predict.txt /app/requirements.txt
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r requirements.txt  
+    pip install --no-cache-dir -r requirements.txt nltk
+
+# Configuration NLTK
+COPY scripts/setup_nltk.py /tmp/setup_nltk.py
+RUN python /tmp/setup_nltk.py && rm /tmp/setup_nltk.py
+
+ENV NLTK_DATA=/usr/local/share/nltk_data
+RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords wordnet && \
+    python -c "import nltk; print('NLTK version:', nltk.__version__)" && \
+    ls -la /usr/local/share/nltk_data/tokenizers/ || echo "Pas de tokenizers"
 
 # Code
 COPY src /app/src

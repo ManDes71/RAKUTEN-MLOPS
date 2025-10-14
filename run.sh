@@ -6,8 +6,11 @@ set -e  # arrêter le script si une commande échoue
 # -------------------------------------
 # ./run.sh --gpu
 
+# Définir les variables d'environnement UID et GID pour Docker
+export DOCKER_UID=$(id -u)
+export DOCKER_GID=$(id -g)
 
-USE_GPU=true
+USE_GPU=false
 
 for arg in "$@"; do
   case $arg in
@@ -19,8 +22,6 @@ for arg in "$@"; do
       ;;
   esac
 done
-
-sudo chown -R shaky:shaky logs/ artifacts/ models/ data/preprocessed/
 
 echo "=============================="
 echo "Démarrage du pipeline ML complet"
@@ -34,32 +35,38 @@ rm -rf artifacts/*
 rm -rf models/*
 rm -rf predictions/*
 rm -rf logs/*
-echo "✅ Nettoyage terminé." 
+echo "✅ Nettoyage terminé."
+
+# Créer les répertoires si nécessaire et corriger les permissions
+mkdir -p logs/ artifacts/ models/ data/preprocessed/ predictions/
+sudo chown -R shaky:shaky logs/ artifacts/ models/ data/preprocessed/ predictions/ 
 
 # 1️⃣ Préprocessing
 echo "▶️  Étape 1 : Preprocessing"
+#docker-compose run   preprocess
 docker-compose run --rm --build preprocess
 
 # 2️⃣ Entraînement
 if [ "$USE_GPU" = true ]; then
     echo "▶️  Étape 2 : Training (GPU)"
     docker-compose run --rm --build train-gpu
-    #docker-compose run --rm  train-gpu
+    #docker-compose run   train-gpu
 else
     echo "▶️  Étape 2 : Training (CPU)"
+    #docker-compose run --rm --build  train
     docker-compose run --rm --build train
-    #docker-compose run --rm  train
 fi
 
 # 3️⃣ Prédiction
 echo "▶️  Étape 3 : Predict"
-#docker-compose run --rm  predict
-docker-compose run --rm --build predict
+docker-compose run --rm --build  predict
+#docker-compose run   predict
 
 
 # 4️⃣ Tests
 echo "▶️  Étape 4 : Tests"
-docker-compose run --rm --build test
+#docker-compose run   test
+docker-compose run --rm  --build test
 
 echo "=============================="
 echo "🎉 Pipeline complet exécuté avec succès !"

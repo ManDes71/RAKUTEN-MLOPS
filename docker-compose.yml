@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile.preprocessing
     image: docker-preprocessing
-    user: "${UID}:${GID}"
+    user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
     volumes:
       - ./data:/app/data
       - ./artifacts:/app/artifacts
@@ -15,26 +15,28 @@ services:
       RAW_DIR: "data/raw"
       PREPROC_DIR: "data/preprocessed"
       ARTIFACTS_DIR: "artifacts"
+      NLTK_DATA: "/usr/local/share/nltk_data"
 
   train:
     build:
       context: .
       dockerfile: docker/Dockerfile.train
     image: docker-train
-    user: "${UID}:${GID}"
+    user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
     depends_on:
       - preprocess
     volumes:
       - ./data:/app/data
       - ./artifacts:/app/artifacts
       - ./models:/app/models
+      - ./logs:/app/logs
 
   train-gpu:
     build:
       context: .
       dockerfile: docker/Dockerfile.traingpu
     image: docker-train-gpu
-    user: "${UID}:${GID}"
+    user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
     runtime: nvidia
     deploy:
       resources:
@@ -47,13 +49,14 @@ services:
       - ./data:/app/data
       - ./artifacts:/app/artifacts
       - ./models:/app/models
+      - ./logs:/app/logs
 
   predict:
     build:
       context: .
       dockerfile: docker/Dockerfile.predict
     image: docker-predict
-    user: "${UID}:${GID}"
+    user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
     depends_on:
       - preprocess
       - train
@@ -61,13 +64,15 @@ services:
       - ./data:/app/data
       - ./models:/app/models
       - ./predictions:/app/predictions
+    environment:
+      NLTK_DATA: "/usr/local/share/nltk_data"
 
   test:
     build:
       context: .
       dockerfile: docker/Dockerfile.test
     image: docker-test
-    user: "${UID}:${GID}"
+    user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
     depends_on:
       - preprocess
       - train

@@ -22,7 +22,9 @@ RUN python /tmp/setup_nltk.py && rm /tmp/setup_nltk.py
 
   # docker/Dockerfile.preprocessing
 ENV NLTK_DATA=/usr/local/share/nltk_data
-RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords    
+RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords wordnet && \
+    python -c "import nltk; print('NLTK version:', nltk.__version__)" && \
+    ls -la /usr/local/share/nltk_data/tokenizers/ || echo "Pas de tokenizers"    
 
 # Code
 COPY . /app

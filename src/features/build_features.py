@@ -9,20 +9,34 @@ import pickle
 import math
 import os
 
-nltk.download('punkt_tab')
+# Déplacer le téléchargement NLTK dans _ensure_nltk()
 
 def _ensure_nltk():
-    nltd = os.environ.get("NLTK_DATA")  # ex: /app/nltk_data
-    needed = [
-        ("punkt",    "tokenizers/punkt"),
-        ("stopwords","corpora/stopwords"),
-        ("wordnet",  "corpora/wordnet"),  # requis par WordNetLemmatizer
-    ]
-    for pkg, res in needed:
-        try:
-            nltk.data.find(res)
-        except LookupError:
-            nltk.download(pkg, download_dir=nltd)
+    """Assure que les données NLTK nécessaires sont disponibles."""
+    nltd = os.environ.get("NLTK_DATA", "/usr/local/share/nltk_data")
+    
+    # Essayer d'importer les ressources nécessaires directement
+    try:
+        from nltk.tokenize import word_tokenize
+        from nltk.corpus import stopwords
+        from nltk.stem import WordNetLemmatizer
+        
+        # Test simple pour vérifier que tout fonctionne
+        word_tokenize("test")
+        stopwords.words('french')
+        WordNetLemmatizer()
+        print("✅ Toutes les ressources NLTK sont disponibles")
+        
+    except Exception as e:
+        print(f"⚠️  Problème avec les ressources NLTK: {e}")
+        
+        # Essayer de télécharger les ressources manquantes
+        packages_to_try = ['punkt', 'punkt_tab', 'stopwords', 'wordnet']
+        for pkg in packages_to_try:
+            try:
+                nltk.download(pkg, download_dir=nltd, quiet=True)
+            except:
+                pass  # Ignorer les échecs silencieusement
 
 class DataImporter:
     def __init__(self, filepath="data/preprocessed", models_dir="models"):
