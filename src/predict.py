@@ -9,6 +9,7 @@ import json
 from tensorflow import keras
 import pandas as pd
 import argparse
+from pathlib import Path
 
 
 
@@ -28,8 +29,8 @@ class Predict:
         self.vgg16 = vgg16
         self.best_weights = best_weights
         self.mapper = mapper
-        self.filepath = filepath
-        self.imagepath = imagepath
+        self.filepath = filepath.as_posix()
+        self.imagepath = imagepath.as_posix() #s'adapter au chemin
 
     def preprocess_image(self, image_path, target_size):
         img = load_img(image_path, target_size=target_size)
@@ -74,25 +75,35 @@ class Predict:
 def main():
     parser = argparse.ArgumentParser(description= "Input data")
     
-    parser.add_argument("--dataset_path", default = "/app/data/preprocessed/X_train_update.csv", type=str,help="File path for the input CSV file.")
-    parser.add_argument("--images_path", default = "/app/data/preprocessed/image_train", type=str,  help="Base path for the images.")
+    parser.add_argument(
+        "--dataset_path",
+        default=Path("/app/data/preprocessed/X_train_update.csv"),
+        type=Path,
+        help="File path for the input CSV file."
+    )
+    parser.add_argument(
+        "--images_path",
+        default=Path("/app/data/preprocessed/image_train"),
+        type=Path,
+        help="Base path for the images."
+    )
     args = parser.parse_args()
 
     # Charger les configurations et modèles
-    with open("models/tokenizer_config.json", "r", encoding="utf-8") as json_file:
-        tokenizer_config = json_file.read()
+    tokenizer_file = Path("models/tokenizer_config.json")
+
+    tokenizer_config = tokenizer_file.read_text(encoding="utf-8")
     tokenizer = keras.preprocessing.text.tokenizer_from_json(tokenizer_config)
 
     lstm = keras.models.load_model("models/best_lstm_model.h5")
     vgg16 = keras.models.load_model("models/best_vgg16_model.h5")
 
-    with open("models/best_weights.json", "r") as json_file:
-        best_weights = json.load(json_file)
+    best_weights_file = Path("models/best_weights.json")
+    best_weights = json.loads(best_weights_file.read_text(encoding="utf-8"))
 
-    with open("models/mapper.json", "r") as json_file:
-        mapper = json.load(json_file)
-        
-    
+    mapper_file = Path("models/mapper.json")
+    mapper = json.loads(mapper_file.read_text(encoding="utf-8"))
+
     predictor = Predict(
         tokenizer=tokenizer,
         lstm=lstm,
@@ -112,9 +123,8 @@ def main():
         print(f"Index {key} : {value}")
 
     # Sauvegarde des prédictions
-    with open("/app/data/preprocessed/predictions.json", "w", encoding="utf-8") as json_file:
-        json.dump(predictions, json_file, indent=2)
-
+    prediction_file = Path("/app/data/preprocessed/predictions.json")
+    prediction_file.write_text(json.dumps(predictions, indent=2), encoding="utf-8")
 
 if __name__ == "__main__":
     main()
