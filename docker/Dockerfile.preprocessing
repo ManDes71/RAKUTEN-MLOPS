@@ -1,45 +1,58 @@
+# Utilisation d'une image Python légère
 FROM python:3.10-slim
 
+# Définition des arguments pour UID/GID (passés depuis docker-compose.yml)
+ARG UID=1000
+ARG GID=1000
+
+# Création du groupe et de l'utilisateur avec l'UID/GID spécifié
+RUN if ! getent group $GID >/dev/null; then groupadd -g $GID appgroup; fi && \
+    useradd -m -u $UID -g $GID appuser
+
+# Définition du répertoire de travail
 WORKDIR /app
+
+# Configuration des variables d'environnement
 ENV PIP_NO_CACHE_DIR=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app:/app/src
+    PYTHONPATH=/app:/app/src \
+    NLTK_DATA=/usr/local/share/nltk_data
 
-# Dépendances système minimales
+# Installation des dépendances système
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git wget ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
-# Dépendances Python (adapte si tu as déjà un requirements.txt)
+# Installation des dépendances Python
 COPY requirements.preprocessing.txt /app/requirements.txt
 RUN pip install --upgrade pip setuptools wheel && \
     pip install --no-cache-dir -r requirements.txt nltk
 
-# Copier et exécuter le script NLTK
+# Téléchargement des données NLTK
+RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords
+
+# Copie des fichiers nécessaires depuis la racine du projet
 COPY scripts/setup_nltk.py /tmp/setup_nltk.py
 RUN python /tmp/setup_nltk.py && rm /tmp/setup_nltk.py
+COPY pipelines /app/pipelines
+COPY src /app/src
 
-  # docker/Dockerfile.preprocessing
-ENV NLTK_DATA=/usr/local/share/nltk_data
-RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords    
-
-# Code
-COPY . /app
-
-# Dossiers montés depuis l’hôte
+# Déclaration des volumes (optionnel, car déjà défini dans docker-compose.yml)
 VOLUME ["/app/data", "/app/artifacts", "/app/models"]
 
-# Variables utiles (surchargées au run si besoin)
-ENV RAW_DIR="data/raw" \
-    PREPROC_DIR="data/preprocessed" \
-    ARTIFACTS_DIR="artifacts"  \
+# Variables utiles (chemins absolus dans le conteneur)
+ENV RAW_DIR="/app/data/raw" \
+    PREPROC_DIR="/app/data/preprocessed" \
+    ARTIFACTS_DIR="/app/artifacts" \
     BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/"
-    
 
+# Passe à l'utilisateur créé (pour correspondre à l'UID/GID du compose)
+USER appuser
+
+# Commande par défaut : exécuter le script de préprocessing
 ENTRYPOINT ["python", "pipelines/preprocess.py"]
-CMD ["all"] 
-
+CMD ["all"]
 
 
 # Build

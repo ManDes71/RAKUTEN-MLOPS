@@ -1,0 +1,121 @@
+.PHONY: help build up down restart logs clean shell predict predict-bg train train-bg status build-train build-predict
+
+# Variables
+COMPOSE_FILE = docker-compose.yml
+SERVICE_PREPROCESS = preprocess
+SERVICE_TRAIN = train
+SERVICE_PREDICT = predict
+
+# Couleurs pour l'affichage
+GREEN = \033[0;32m
+YELLOW = \033[0;33m
+NC = \033[0m # No Color
+
+help: ## Affiche cette aide
+	@echo "$(GREEN)Commandes disponibles :$(NC)"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(YELLOW)%-15s$(NC) %s\n", $$1, $$2}'
+
+build: ## Construire toutes les images Docker
+	@echo "$(GREEN)Construction de toutes les images Docker...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) build
+
+build-preprocess: ## Construire uniquement l'image de preprocess
+	@echo "$(GREEN)Construction de l'image de preprocess...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) build $(SERVICE_PREPROCESS)
+
+build-train: ## Construire uniquement l'image de training
+	@echo "$(GREEN)Construction de l'image de training...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) build $(SERVICE_TRAIN)
+
+build-predict: ## Construire uniquement l'image de prédiction
+	@echo "$(GREEN)Construction de l'image de prédiction...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) build $(SERVICE_PREDICT)
+
+up: ## Construire et démarrer tous les services
+	@echo "$(GREEN)Démarrage de tous les services...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up --build
+
+preprocess: ## Lancer le preprocess (mode interactif)
+	@echo "$(GREEN)Démarrage du preprocess...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_PREPROCESS)
+
+preprocess-bg: ## Lancer le preprocess en arrière-plan
+	@echo "$(GREEN)Démarrage du preprocess en arrière-plan...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREPROCESS)
+
+train: ## Lancer l'entraînement (mode interactif)
+	@echo "$(GREEN)Démarrage de l'entraînement...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
+
+train-bg: ## Lancer l'entraînement en arrière-plan
+	@echo "$(GREEN)Démarrage de l'entraînement en arrière-plan...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
+
+predict: ## Lancer la prédiction (mode interactif)
+	@echo "$(GREEN)Démarrage de la prédiction...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT)
+
+predict-bg: ## Lancer la prédiction en arrière-plan
+	@echo "$(GREEN)Démarrage de la prédiction en arrière-plan...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
+
+down: ## Arrêter et supprimer les conteneurs
+	@echo "$(GREEN)Arrêt du service...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) down
+
+restart: down up ## Redémarrer tous les services
+
+restart-preprocess: ## Redémarrer le service de preprocess
+	@echo "$(GREEN)Redémarrage du service de preprocess...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_PREPROCESS)
+
+restart-train: ## Redémarrer le service de training
+	@echo "$(GREEN)Redémarrage du service de training...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_TRAIN)
+
+restart-predict: ## Redémarrer le service de prédiction
+	@echo "$(GREEN)Redémarrage du service de prédiction...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_PREDICT)
+
+logs: ## Afficher les logs de tous les services
+	docker-compose -f $(COMPOSE_FILE) logs -f
+
+logs-preprocess: ## Afficher les logs du service de preprocess
+	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_PREPROCESS)
+
+logs-train: ## Afficher les logs du service de training
+	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_TRAIN)
+
+logs-predict: ## Afficher les logs du service de prédiction
+	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_PREDICT)
+
+status: ## Afficher le statut des conteneurs
+	docker-compose -f $(COMPOSE_FILE) ps
+
+shell: ## Ouvrir un shell dans le conteneur de prédiction
+	docker-compose -f $(COMPOSE_FILE) exec $(SERVICE_PREDICT) /bin/bash
+
+shell-train: ## Ouvrir un shell dans le conteneur de training
+	docker-compose -f $(COMPOSE_FILE) exec $(SERVICE_TRAIN) /bin/bash
+
+clean: ## Arrêter et supprimer conteneurs, volumes et images
+	@echo "$(GREEN)Nettoyage complet...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) down -v --rmi local
+	@echo "$(GREEN)Nettoyage terminé !$(NC)"
+
+clean-data: ## Nettoyer les fichiers de données générés
+	@echo "$(YELLOW)Attention: suppression des données dans ./data, ./artifacts$(NC)"
+	@read -p "Êtes-vous sûr ? [y/N] " -n 1 -r; \
+	echo; \
+	if [[ $$REPLY =~ ^[Yy]$$ ]]; then \
+		rm -rf ./data/* ./artifacts/*; \
+		echo "$(GREEN)Données nettoyées !$(NC)"; \
+	fi
+
+rebuild: clean build ## Reconstruire l'image de zéro
+
+prune: ## Nettoyer les ressources Docker inutilisées
+	@echo "$(GREEN)Nettoyage des ressources Docker...$(NC)"
+	docker system prune -f
+	docker volume prune -f
+

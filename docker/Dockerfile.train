@@ -1,38 +1,47 @@
 FROM tensorflow/tensorflow:2.13.0
 
+# Définition des arguments pour UID/GID (passés depuis docker-compose.yml)
+ARG UID=1000
+ARG GID=1000
+
+# Création du groupe et de l'utilisateur avec l'UID/GID spécifié
+RUN if ! getent group $GID >/dev/null; then groupadd -g $GID appgroup; fi && \
+    useradd -m -u $UID -g $GID appuser
+
+# Définition du répertoire de travail
 WORKDIR /app
+
+# Configuration des variables d'environnement
 ENV PIP_NO_CACHE_DIR=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app:/app/src
 
-# Dépendances système minimales
+# Installation des dépendances système
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git wget ca-certificates nano bash && \
     rm -rf /var/lib/apt/lists/*
 
-# Dépendances Python
+# Installation des dépendances Python
 COPY requirements.train.txt /app/requirements.txt
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r requirements.txt  
+    pip install --no-cache-dir -r requirements.txt
 
-# Code
+# Copie des fichiers nécessaires depuis la racine du projet
 COPY pipelines /app/pipelines
 COPY scripts /app/scripts
 COPY src /app/src
 
-# Dossiers montés depuis l’hôte
+# Déclaration des volumes (optionnel, car déjà défini dans docker-compose.yml)
 VOLUME ["/app/data", "/app/artifacts", "/app/models"]
 
-# Variables utiles (surchargées au run si besoin)
-ENV MODELS_DIR="models" \
-    ARTIFACTS_DIR="artifacts"
-    
+# Variables utiles (chemins absolus dans le conteneur)
+ENV MODELS_DIR="/app/models" \
+    ARTIFACTS_DIR="/app/artifacts"
+
+# Passe à l'utilisateur créé (pour correspondre à l'UID/GID du compose)
+USER appuser
+
+# Commande par défaut : exécuter le script de training
 ENTRYPOINT ["python", "pipelines/train.py"]
-
 CMD ["all"]
-
-
-
-
-
