@@ -104,6 +104,12 @@ def main():
     mapper_file = Path("models/mapper.json")
     mapper = json.loads(mapper_file.read_text(encoding="utf-8"))
 
+    # best_weights_file = Path("models/best_weights.pkl")
+    # best_weights = json.loads(best_weights_file.read_bytes())
+
+    # mapper_file = Path("models/mapper.pkl")
+    # mapper = json.loads(mapper_file.read_bytes())
+
     predictor = Predict(
         tokenizer=tokenizer,
         lstm=lstm,

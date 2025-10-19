@@ -11,6 +11,19 @@ GREEN = \033[0;32m
 YELLOW = \033[0;33m
 NC = \033[0m # No Color
 
+# # Configuration des chemins
+# LOGS_DIR = logs
+# ARTIFACTS_DIR = artifacts
+# MODELS_DIR = models
+# DATA_PREPROCESSED_DIR = data/preprocessed
+# PREDICTIONS_DIR = predictions
+
+# configure_permissions:# Vérification et configuration des permissions
+# 	@echo "🔧 Configuration des permissions..."
+# 	sudo chown -R $$(id -u):$$(id -g) "$(LOGS_DIR)" "$(ARTIFACTS_DIR)" "$(MODELS_DIR)" "$(DATA_PREPROCESSED_DIR)" || \
+# 		{ echo "❌ Impossible de configurer les permissions. Vérifiez les droits sudo."; exit 1; }
+
+
 help: ## Affiche cette aide
 	@echo "$(GREEN)Commandes disponibles :$(NC)"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(YELLOW)%-15s$(NC) %s\n", $$1, $$2}'
@@ -19,9 +32,9 @@ build: ## Construire toutes les images Docker
 	@echo "$(GREEN)Construction de toutes les images Docker...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) build
 
-# build-preprocess: ## Construire uniquement l'image de preprocess
-# 	@echo "$(GREEN)Construction de l'image de preprocess...$(NC)"
-# 	docker-compose -f $(COMPOSE_FILE) build $(SERVICE_PREPROCESS)
+build-preprocess: ## Construire uniquement l'image de preprocess
+	@echo "$(GREEN)Construction de l'image de preprocess...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) build $(SERVICE_PREPROCESS)
 
 build-train: ## Construire uniquement l'image de training
 	@echo "$(GREEN)Construction de l'image de training...$(NC)"
@@ -35,13 +48,13 @@ up: ## Construire et démarrer tous les services
 	@echo "$(GREEN)Démarrage de tous les services...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) up --build
 
-# preprocess: ## Lancer le preprocess (mode interactif)
-# 	@echo "$(GREEN)Démarrage du preprocess...$(NC)"
-# 	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_PREPROCESS)
+preprocess: ## Lancer le preprocess (mode interactif)
+	@echo "$(GREEN)Démarrage du preprocess...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_PREPROCESS)
 
-# preprocess-bg: ## Lancer le preprocess en arrière-plan
-# 	@echo "$(GREEN)Démarrage du preprocess en arrière-plan...$(NC)"
-# 	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREPROCESS)
+preprocess-bg: ## Lancer le preprocess en arrière-plan
+	@echo "$(GREEN)Démarrage du preprocess en arrière-plan...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREPROCESS)
 
 train: ## Lancer l'entraînement (mode interactif)
 	@echo "$(GREEN)Démarrage de l'entraînement...$(NC)"
@@ -65,9 +78,9 @@ down: ## Arrêter et supprimer les conteneurs
 
 restart: down up ## Redémarrer tous les services
 
-# restart-preprocess: ## Redémarrer le service de preprocess
-# 	@echo "$(GREEN)Redémarrage du service de preprocess...$(NC)"
-# 	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_PREPROCESS)
+restart-preprocess: ## Redémarrer le service de preprocess
+	@echo "$(GREEN)Redémarrage du service de preprocess...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_PREPROCESS)
 
 restart-train: ## Redémarrer le service de training
 	@echo "$(GREEN)Redémarrage du service de training...$(NC)"
@@ -80,8 +93,8 @@ restart-predict: ## Redémarrer le service de prédiction
 logs: ## Afficher les logs de tous les services
 	docker-compose -f $(COMPOSE_FILE) logs -f
 
-# logs-preprocess: ## Afficher les logs du service de preprocess
-# 	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_PREPROCESS)
+logs-preprocess: ## Afficher les logs du service de preprocess
+	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_PREPROCESS)
 
 logs-train: ## Afficher les logs du service de training
 	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_TRAIN)
