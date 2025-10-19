@@ -1,31 +1,30 @@
-version: "3.8"
 services:
-  preprocess:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.preprocessing
-      args:
-        UID: ${UID:-1000}
-        GID: ${GID:-1000}
-    image: docker-preprocess:latest
-    container_name: ml-preprocess
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONPATH=/app:/app/src
-      - PYTHONUNBUFFERED=1
-      - PYTHONDONTWRITEBYTECODE=1
-      - RAW_DIR=/app/data/raw
-      - PREPROC_DIR=/app/data/preprocessed
-      - ARTIFACTS_DIR=/app/artifacts
-      - BUCKET_URL=https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/
-      - MODELS_DIR=/app/models
-    volumes:
-      - ./data:/app/data
-      - ./artifacts:/app/artifacts
-      - ./models:/app/models
-    command: ["all"]
-    stdin_open: true
-    tty: true
+  # preprocess:
+  #   build:
+  #     context: .
+  #     dockerfile: docker/Dockerfile.preprocessing
+  #     args:
+  #       UID: ${UID:-1000}
+  #       GID: ${GID:-1000}
+  #   image: docker-preprocess:latest
+  #   container_name: ml-preprocess
+  #   user: "${UID:-1000}:${GID:-1000}"
+  #   environment:
+  #     - PYTHONPATH=/app:/app/src
+  #     - PYTHONUNBUFFERED=1
+  #     - PYTHONDONTWRITEBYTECODE=1
+  #     - RAW_DIR=/app/data/raw
+  #     - PREPROC_DIR=/app/data/preprocessed
+  #     - ARTIFACTS_DIR=/app/artifacts
+  #     - BUCKET_URL=https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/
+  #     - MODELS_DIR=/app/models
+  #   volumes:
+  #     - ./data:/app/data
+  #     - ./artifacts:/app/artifacts
+  #     - ./models:/app/models
+  #   command: ["all"]
+  #   stdin_open: true
+  #   tty: true
 
   train:
     build:
@@ -37,9 +36,9 @@ services:
     image: docker-train:latest
     container_name: ml-train
     user: "${UID:-1000}:${GID:-1000}"
-    depends_on:
-      preprocess:
-        condition: service_completed_successfully
+    # depends_on:
+    #   preprocess:
+    #     condition: service_completed_successfully
     environment:
       - PYTHONPATH=/app:/app/src
       - PYTHONUNBUFFERED=1
@@ -50,6 +49,7 @@ services:
       - ./data:/app/data
       - ./artifacts:/app/artifacts
       - ./models:/app/models
+      - ./logs:/app/logs
     command: ["all"]
     stdin_open: true
     tty: true
@@ -64,11 +64,11 @@ services:
     image: docker-predict:latest
     container_name: ml-predict
     user: "${UID:-1000}:${GID:-1000}"
-    # depends_on:
+    depends_on:
     #   preprocess:
     #     condition: service_completed_successfully
-    #   train:
-    #     condition: service_completed_successfully
+      train:
+        condition: service_completed_successfully
     environment:
       - PYTHONPATH=/app:/app/src
       - PYTHONUNBUFFERED=1
@@ -76,13 +76,8 @@ services:
       - MODELS_DIR=/app/models
       - ARTIFACTS_DIR=/app/artifacts
     volumes:
-      - data_volume:/app/data
-      - artifacts_volume:/app/artifacts
-      - models_volume:/app/models
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
     stdin_open: true
     tty: true
-
-volumes:
-  data_volume:
-  artifacts_volume:
-  models_volume:

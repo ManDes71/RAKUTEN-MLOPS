@@ -29,13 +29,12 @@ COPY models/ /app/models/
 
 # Crée les répertoires nécessaires
 RUN mkdir -p /app/data/preprocessed
-# RUN chmod 777 /app/data/preprocessed
 
 USER appuser
 
 ENTRYPOINT ["python", "pipelines/run_predict.py"]
 
-#docker build -f docker/Dockerfile.predict -t docker-predict .
+# docker build -f docker/Dockerfile.predict -t docker-predict .
 # docker run -it --rm \
 #  -v $(pwd)/data:/app/data \
 #  docker-predict
