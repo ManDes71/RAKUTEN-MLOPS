@@ -35,17 +35,22 @@ class DataImporter:
 
         target = pd.read_csv(f"{self.filepath}/Y_train_CVw08PX.csv")
         target = target.drop(["Unnamed: 0"], axis=1)
-        modalite_mapping = {
-            modalite: i for i, modalite in enumerate(target["prdtypecode"].unique())
-        }
-        target["prdtypecode"] = target["prdtypecode"].replace(modalite_mapping)
 
+        # Créer un mappage où les clés sont les indices (0 à 26) et les valeurs sont les identifiants de classe réels
+        modalite_mapping = {i: modalite for i, modalite in enumerate(target["prdtypecode"].unique())}
+
+        # Sauvegarder le mapper
         with open("models/mapper.pkl", "wb") as fichier:
             pickle.dump(modalite_mapping, fichier)
 
-        df = pd.concat([data, target], axis=1)
+        # Remplacer les identifiants de classe par des indices (0 à 26) dans target["prdtypecode"]
+        # Inverser le mapper pour le remplacement : {identifiant_de_classe: indice}
+        reverse_modalite_mapping = {modalite: i for i, modalite in enumerate(target["prdtypecode"].unique())}
+        target["prdtypecode"] = target["prdtypecode"].replace(reverse_modalite_mapping)
 
+        df = pd.concat([data, target], axis=1)
         return df
+
 
     def split_train_test(self, df, samples_per_class=600):
 

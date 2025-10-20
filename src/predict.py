@@ -6,12 +6,11 @@ from tensorflow.keras.preprocessing.image import img_to_array, load_img
 from tensorflow.keras.preprocessing.sequence import pad_sequences
 import numpy as np
 import json
+import pickle
 from tensorflow import keras
 import pandas as pd
 import argparse
 from pathlib import Path
-
-
 
 class Predict:
     def __init__(
@@ -63,14 +62,10 @@ class Predict:
         )
         final_predictions = np.argmax(concatenate_proba, axis=1)
 
-        
-
         return {
-            i: self.mapper[str(final_predictions[i])]
+            i: str(self.mapper[final_predictions[i]])
             for i in range(len(final_predictions))
         }
-
-
 
 def main():
     parser = argparse.ArgumentParser(description= "Input data")
@@ -98,17 +93,19 @@ def main():
     lstm = keras.models.load_model("models/best_lstm_model.h5")
     vgg16 = keras.models.load_model("models/best_vgg16_model.h5")
 
-    best_weights_file = Path("models/best_weights.json")
-    best_weights = json.loads(best_weights_file.read_text(encoding="utf-8"))
+    # best_weights_file = Path("models/best_weights.json")
+    # best_weights = json.loads(best_weights_file.read_text(encoding="utf-8"))
 
-    mapper_file = Path("models/mapper.json")
-    mapper = json.loads(mapper_file.read_text(encoding="utf-8"))
+    # mapper_file = Path("models/mapper.json")
+    # mapper = json.loads(mapper_file.read_text(encoding="utf-8"))
 
-    # best_weights_file = Path("models/best_weights.pkl")
-    # best_weights = json.loads(best_weights_file.read_bytes())
+    best_weights_file = Path("models/best_weights.pkl")
+    with open(best_weights_file, 'rb') as f:  # 'rb' pour lire en mode binaire
+        best_weights = pickle.load(f)
 
-    # mapper_file = Path("models/mapper.pkl")
-    # mapper = json.loads(mapper_file.read_bytes())
+    mapper_file = Path("models/mapper.pkl")
+    with open(mapper_file, 'rb') as f:
+        mapper = pickle.load(f)
 
     predictor = Predict(
         tokenizer=tokenizer,
