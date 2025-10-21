@@ -1,0 +1,41 @@
+FROM python:3.10-slim
+ARG UID=1000
+ARG GID=1000
+
+# Création du groupe et de l'utilisateur avec l'UID/GID spécifié
+RUN if ! getent group $GID >/dev/null; then groupadd -g $GID appgroup; fi && \
+    useradd -m -u $UID -g $GID appuser
+
+# Installation des dépendances système nécessaires
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends gcc python3-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+# Définition du répertoire de travail
+WORKDIR /app
+
+# Variables d'environnement
+ENV PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app:/app/src
+
+# Installation des dépendances Python
+COPY requirements.test.txt /app/requirements.txt
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir -r requirements.txt
+
+# Copie des fichiers nécessaires
+COPY src /app/src
+COPY scripts/diagnostic.py /app/scripts/diagnostic.py
+COPY data/preprocessed/ /app/data/preprocessed/
+COPY models/ /app/models/
+
+# Droits d'accès
+USER appuser
+
+# Commande d'entrée
+ENTRYPOINT ["python", "scripts/diagnostic.py"]
+
+# docker build -t diagnostic-test -f docker/Dockerfile.test .
+# docker run --rm -it diagnostic-test

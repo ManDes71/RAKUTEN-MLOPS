@@ -32,9 +32,6 @@ RUN mkdir -p /app/data/preprocessed
 
 USER appuser
 
-# Test
-# COPY src/diagnostic.py /app/src/diagnostic.py
-
 ENTRYPOINT ["python", "pipelines/run_predict.py"]
 
 # docker build -f docker/Dockerfile.predict -t docker-predict .
