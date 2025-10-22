@@ -1,10 +1,11 @@
-.PHONY: help build up down restart logs clean shell predict predict-bg train train-bg status build-train build-predict
+.PHONY: help build up down restart logs clean shell preprocess preprocess-bg predict predict-bg train train-bg test test-bg status build-preprocess build-train build-predict build-test
 
 # Variables
 COMPOSE_FILE = docker-compose.yml
-# SERVICE_PREPROCESS = preprocess
+SERVICE_PREPROCESS = preprocess
 SERVICE_TRAIN = train
 SERVICE_PREDICT = predict
+SERVICE_TEST = test
 
 # Couleurs pour l'affichage
 GREEN = \033[0;32m
@@ -72,6 +73,14 @@ predict-bg: ## Lancer la prédiction en arrière-plan
 	@echo "$(GREEN)Démarrage de la prédiction en arrière-plan...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
 
+test: ## Lancer les tests (mode interactif)
+	@echo "$(GREEN)Démarrage des tests...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_TEST)
+
+test-bg: ## Lancer les tests en arrière-plan
+	@echo "$(GREEN)Démarrage des tests en arrière-plan...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_TEST)
+
 down: ## Arrêter et supprimer les conteneurs
 	@echo "$(GREEN)Arrêt du service...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) down
@@ -90,6 +99,10 @@ restart-predict: ## Redémarrer le service de prédiction
 	@echo "$(GREEN)Redémarrage du service de prédiction...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_PREDICT)
 
+restart-test: ## Redémarrer le service de test
+	@echo "$(GREEN)Redémarrage du service de tset...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_TEST)
+
 logs: ## Afficher les logs de tous les services
 	docker-compose -f $(COMPOSE_FILE) logs -f
 
@@ -101,6 +114,9 @@ logs-train: ## Afficher les logs du service de training
 
 logs-predict: ## Afficher les logs du service de prédiction
 	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_PREDICT)
+
+logs-test: ## Afficher les logs du service de test
+	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_TEST)
 
 status: ## Afficher le statut des conteneurs
 	docker-compose -f $(COMPOSE_FILE) ps
@@ -131,4 +147,3 @@ prune: ## Nettoyer les ressources Docker inutilisées
 	@echo "$(GREEN)Nettoyage des ressources Docker...$(NC)"
 	docker system prune -f
 	docker volume prune -f
-

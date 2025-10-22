@@ -81,3 +81,33 @@ services:
       - ./models:/app/models
     stdin_open: true
     tty: true
+
+  test:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: docker-test:latest
+    container_name: ml-test
+    user: "${UID:-1000}:${GID:-1000}"
+    # depends_on:
+    #   preprocess:
+    #     condition: service_completed_successfully
+    #   train:
+    #     condition: service_completed_successfully
+    #   test:
+    #     condition: service_completed_successfully
+    environment:
+      - PYTHONPATH=/app:/app/src
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+      - MODELS_DIR=/app/models
+      - ARTIFACTS_DIR=/app/artifacts
+    volumes:
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+      - ./models:/app/models
+    stdin_open: true
+    tty: true

@@ -1,4 +1,3 @@
-# diagnostic.py
 import pickle
 import pandas as pd
 import numpy as np
@@ -26,11 +25,12 @@ def check_target_classes():
     print(f"Nombre de classes uniques : {len(unique_classes)}")
     return unique_classes
 
-def check_model_outputs(lstm, vgg16):
-    """Affiche la forme de sortie des modèles LSTM et VGG16."""
+def check_model_outputs(lstm, vgg16, concatenate):
+    """Forme de sortie des modèles"""
     print("\n=== Sortie des modèles ===")
     print(f"Sortie du modèle LSTM : {lstm.output_shape}")
     print(f"Sortie du modèle VGG16 : {vgg16.output_shape}")
+    print(f"Sortie du modèle concatenate : {concatenate.output_shape}")
 
 def check_predictions(predictor, X_sample):
     """Teste les prédictions sur un échantillon de données."""
@@ -49,9 +49,10 @@ def main():
     # 3. Charger les modèles
     lstm = keras.models.load_model("models/best_lstm_model.h5")
     vgg16 = keras.models.load_model("models/best_vgg16_model.h5")
+    concatenate = keras.models.load_model("models/concatenate.h5")
 
     # 4. Vérifier la sortie des modèles
-    check_model_outputs(lstm, vgg16)
+    check_model_outputs(lstm, vgg16,concatenate)
 
     # 5. Tester les prédictions (optionnel, si vous avez un échantillon de données)
     # Exemple : charger un échantillon de X_train_update.csv
