@@ -192,11 +192,7 @@ make api
 
 http://localhost:8000/docs
 
-predict text : {
-  "text": "un ours en peluche pour enfant",
-  "preprocess": true
-}
-
+exemple de texte et d'image ç classer
 
 Exacompta Boîte De 24 Onglets Alphabétiques À Fenêtre 36mm De Largeur Noir,Exacompta Boîte de 24 onglets alphabétiques à fenêtre 
 image_1005548636_produc

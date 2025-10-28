@@ -30,6 +30,14 @@ from src.features.build_features import TextPreprocessor, ImagePreprocessor
 docker compose up -d api
 http://localhost:8000/docs
 
+predict text : {
+  "text": "un ours en peluche pour enfant",
+  "preprocess": true
+}
+
+
+Exacompta Boîte De 24 Onglets Alphabétiques À Fenêtre 36mm De Largeur Noir,Exacompta Boîte de 24 onglets alphabétiques à fenêtre 
+image_1005548636_product_412929908.jpg
 """
 
 # Configuration des logs
@@ -153,7 +161,10 @@ async def health_check():
     )
 
 @app.post("/predict/text", response_model=PredictionResponse)
-async def predict_text(request: TextPredictionRequest):
+async def predict_text(
+    text: str = Form(...),
+    preprocess: bool = Form(True)
+):
     """Prédiction sur texte uniquement"""
     if not model_loader or not model_loader.is_loaded():
         raise HTTPException(status_code=503, detail="Modèle non chargé")
@@ -163,13 +174,13 @@ async def predict_text(request: TextPredictionRequest):
         start_time = time.time()
         
         # Preprocessing du texte
-        if request.preprocess:
+        if preprocess:
             processed_text = await asyncio.to_thread(
                 text_preprocessor.preprocess_text, 
-                request.text
+                text
             )
         else:
-            processed_text = request.text
+            processed_text = text
         
         # Prédiction
         prediction, probabilities = await asyncio.to_thread(
