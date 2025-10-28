@@ -115,3 +115,5 @@ nltk_data/
 
 # Autres
 tmp/
+docker-compose2.yml
+mlruns/

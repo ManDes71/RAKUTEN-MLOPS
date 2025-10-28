@@ -97,7 +97,7 @@ services:
         condition: service_completed_successfully
       train:
         condition: service_completed_successfully
-      test:
+      predict:
         condition: service_completed_successfully
     environment:
       - PYTHONPATH=/app:/app/src
