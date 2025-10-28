@@ -40,9 +40,7 @@ jobs:
             --document-name "AWS-RunShellScript" \
             --parameters '{
               "commands": [
-                "sudo su - ubuntu -c \"\
-                  git pull origin main\
-                \""
+                "sudo su - ubuntu -c \"git pull origin main\""
               ]
             }'
         
