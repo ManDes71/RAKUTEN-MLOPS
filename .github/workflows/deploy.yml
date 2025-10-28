@@ -1,0 +1,50 @@
+name: Déploiement sur EC2 via SSM
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Init des Credentials AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Lancement instance EC2 si non running
+        run: |
+            aws ec2 start-instances --instance-ids i-03b68d8ace4dd19a3
+            aws ec2 wait instance-running --instance-ids i-03b68d8ace4dd19a3
+
+      - name: Test environnement execution
+        run: |
+          INSTANCE_ID="i-03b68d8ace4dd19a3"
+          aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --parameters '{
+              "commands": [
+                "sudo su - ubuntu -c \"whoami && python --version && which python && pwd\""
+              ]
+            }'
+
+      - name: Ouverture de session SSM et envoi des commandes
+        run: |
+          INSTANCE_ID="i-03b68d8ace4dd19a3"
+          aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --parameters '{
+              "commands": [
+                "sudo su - ubuntu -c \"\
+                  git pull origin main\
+                \""
+              ]
+            }'
+        
+
+
