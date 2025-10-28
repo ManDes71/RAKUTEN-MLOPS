@@ -117,3 +117,4 @@ nltk_data/
 # Autres
 tmp/
 nohup.out
+mlruns/

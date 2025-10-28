@@ -111,3 +111,29 @@ services:
       - ./models:/app/models
     stdin_open: true
     tty: true
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    container_name: ml-api   
+    image: docker-api:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONPATH=/app:/app/src
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+      - MODELS_DIR=/app/models
+      - ARTIFACTS_DIR=/app/artifacts
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models
+      - ./src:/app/src
+      - ./api:/app/api
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
+    stdin_open: true
+    tty: true

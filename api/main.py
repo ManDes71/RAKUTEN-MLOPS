@@ -17,6 +17,8 @@ import io
 import base64
 import asyncio
 from pathlib import Path
+import tensorflow as tf
+from tensorflow.keras.applications.vgg16 import preprocess_input
 
 # Import des modules de votre pipeline
 from src.models.model_loader import ModelLoader
@@ -235,14 +237,12 @@ async def predict_image(
 async def _preprocess_pil_image(pil_image):
     """Prépare l'image pour VGG16. Utilise image_preprocessor.preprocess_image si dispo,
     sinon applique un fallback local (resize 224x224 + preprocess_input)."""
-    import numpy as np
-    
+   
 
     # Fallback local si ta classe ne définit pas preprocess_image
     def _fallback(pil):
-        import numpy as np
-        import tensorflow as tf
-        from tensorflow.keras.applications.vgg16 import preprocess_input
+        
+        
         arr = np.array(pil)
         if arr.ndim == 2:
             arr = np.stack([arr] * 3, axis=-1)
