@@ -196,3 +196,48 @@ exemple de texte et d'image ç classer
 
 Exacompta Boîte De 24 Onglets Alphabétiques À Fenêtre 36mm De Largeur Noir,Exacompta Boîte de 24 onglets alphabétiques à fenêtre 
 image_1005548636_produc
+
+
+Services avec profiles: ["cpu"] (mode par défaut) :
+train : Service d'entraînement standard
+predict : Service de prédiction
+api : Service API
+
+Services avec profiles: ["gpu"] (mode GPU) :
+traingpu : Service d'entraînement avec support GPU
+
+Services sans profiles (toujours actifs) :
+mlflow : Serveur MLflow
+preprocess : Préprocessing des données
+test : Tests
+
+
+Impact sur l'exécution :
+1. Commande par défaut (make up ou docker-compose up) :
+
+# Lance SEULEMENT :
+- mlflow (pas de profile)
+- preprocess (pas de profile) 
+
+
+2. Pour lancer le mode CPU :
+docker-compose --profile cpu up
+# Lance : mlflow, preprocess, test + train, predict, api
+
+3. Pour lancer le mode GPU :
+docker-compose --profile gpu up  
+# Lance : mlflow, preprocess, test + traingpu
+
+4. Pour lancer les deux modes :
+docker-compose --profile cpu --profile gpu up
+
+
+# Pour entraînement CPU
+make train
+
+# Pour entraînement GPU
+make train-gpu
+
+# Construire uniquement l'image GPU
+make build-train-gpu
+

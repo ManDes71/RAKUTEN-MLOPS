@@ -4,6 +4,7 @@
 COMPOSE_FILE = docker-compose.yml
 SERVICE_PREPROCESS = preprocess
 SERVICE_TRAIN = train
+SERVICE_TRAIN_GPU = traingpu
 SERVICE_PREDICT = predict
 SERVICE_TEST = test
 SERVICE_API = api
@@ -50,9 +51,9 @@ build-api: ## Construire uniquement l'image de l'API
 	@echo "$(GREEN)Construction de l'image de l'API...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) build $(SERVICE_API)
 
-up: ## Construire et démarrer tous les services (sauf API)
-	@echo "$(GREEN)Démarrage de tous les services (sauf API)...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_PREPROCESS) $(SERVICE_TRAIN) $(SERVICE_PREDICT) $(SERVICE_TEST)
+up: ## Construire et démarrer tous les services (sauf API) en mode CPU
+	@echo "$(GREEN)Démarrage de tous les services (sauf API) en mode CPU...$(NC)"
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_PREPROCESS) $(SERVICE_TRAIN) $(SERVICE_PREDICT) $(SERVICE_TEST)
 
 preprocess: ## Lancer le preprocess (mode interactif)
 	@echo "$(GREEN)Démarrage du preprocess...$(NC)"
@@ -64,19 +65,19 @@ preprocess-bg: ## Lancer le preprocess en arrière-plan
 
 train: ## Lancer l'entraînement (mode interactif)
 	@echo "$(GREEN)Démarrage de l'entraînement...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
 
 train-bg: ## Lancer l'entraînement en arrière-plan
 	@echo "$(GREEN)Démarrage de l'entraînement en arrière-plan...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
 
 predict: ## Lancer la prédiction (mode interactif)
 	@echo "$(GREEN)Démarrage de la prédiction...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT)
 
 predict-bg: ## Lancer la prédiction en arrière-plan
 	@echo "$(GREEN)Démarrage de la prédiction en arrière-plan...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
 
 test: ## Lancer les tests (mode interactif)
 	@echo "$(GREEN)Démarrage des tests...$(NC)"
@@ -88,11 +89,23 @@ test-bg: ## Lancer les tests en arrière-plan
 
 api: ## Lancer l'API (mode interactif)
 	@echo "$(GREEN)Démarrage de l'API...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_API)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_API)
 
 api-bg: ## Lancer l'API en arrière-plan
 	@echo "$(GREEN)Démarrage de l'API en arrière-plan...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_API)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_API)
+
+train-gpu: ## Lancer l'entraînement GPU (mode interactif avec logs)
+	@echo "$(GREEN)Démarrage de l'entraînement GPU...$(NC)"
+	docker-compose --profile gpu -f $(COMPOSE_FILE) up --build --attach $(SERVICE_TRAIN_GPU)
+
+train-gpu-bg: ## Lancer l'entraînement GPU en arrière-plan
+	@echo "$(GREEN)Démarrage de l'entraînement GPU en arrière-plan...$(NC)"
+	docker-compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN_GPU)
+
+build-train-gpu: ## Construire uniquement l'image de training GPU
+	@echo "$(GREEN)Construction de l'image de training GPU...$(NC)"
+	docker-compose --profile gpu -f $(COMPOSE_FILE) build $(SERVICE_TRAIN_GPU)
 
 down: ## Arrêter et supprimer les conteneurs
 	@echo "$(GREEN)Arrêt du service...$(NC)"
