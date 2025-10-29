@@ -53,5 +53,5 @@ jobs:
           aws ssm send-command \
             --instance-ids "i-03b68d8ace4dd19a3" \
             --document-name "AWS-RunShellScript" \
-            --parameters '{"commands":["echo Hello from GitHub Actions > test.txt"]}' \
+            --parameters '{"commands":["sudo -u ubuntu bash -c \"whoami && python3 --version && which python3 && pwd\" 2>&1"]}' \
             --region $AWS_REGION
