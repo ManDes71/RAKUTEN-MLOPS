@@ -17,8 +17,15 @@ jobs:
 
       - name: Test AWS SSM Endpoint Connectivity
         env:
-          AWS_REGION: eu-north-1
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
         run: |
+          # Vérifier que les variables d'environnement sont bien définies
+          echo "AWS_ACCESS_KEY_ID is set: ${AWS_ACCESS_KEY_ID:+yes}"
+          echo "AWS_SECRET_ACCESS_KEY is set: ${AWS_SECRET_ACCESS_KEY:+yes}"
+          echo "AWS_REGION is set: ${AWS_REGION:+yes}"
+
           # Test 1 : Vérifier la résolution DNS
           echo "Test DNS resolution for SSM endpoint..."
           nslookup ssm.${{ env.AWS_REGION }}.amazonaws.com
