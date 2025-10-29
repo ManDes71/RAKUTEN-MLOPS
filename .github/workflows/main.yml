@@ -1,0 +1,37 @@
+name: Test SSM Connectivity
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-connectivity:
+    runs-on: ubuntu-latest  
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install curl and jq
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl jq
+
+      - name: Test AWS SSM Endpoint Connectivity
+        env:
+          AWS_REGION: eu-north-1
+        run: |
+          # Test 1 : Vérifier la résolution DNS
+          echo "Test DNS resolution for SSM endpoint..."
+          nslookup ssm.${{ env.AWS_REGION }}.amazonaws.com
+
+          # Test 2 : Vérifier la connectivité HTTPS (avec timeout)
+          echo "Test HTTPS connectivity to SSM endpoint..."
+          curl -v --connect-timeout 10 https://ssm.${{ env.AWS_REGION }}.amazonaws.com/
+
+          # Test 3 : Vérifier la connectivité avec AWS CLI (si configuré)
+          if [ -n "${{ secrets.AWS_ACCESS_KEY_ID }}" ]; then
+            echo "Test AWS CLI connectivity..."
+            aws sts get-caller-identity
+            aws ssm describe-instance-information --region ${{ env.AWS_REGION }}
+          else
+            echo "AWS credentials not set, skipping AWS CLI test."
+          fi
