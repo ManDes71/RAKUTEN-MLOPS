@@ -5,20 +5,71 @@
 
 Pipeline MLOps pour classification e-commerce (texte + image) avec **Docker**, **DVC** et **TensorFlow/Keras**.
 
-## 🧭 Vue d’ensemble
+## 🧭 Vue d'ensemble
 
-* **docker-preprocessing** :
+Pipeline MLOps complet avec Docker Compose, MLflow et support GPU pour la classification multimodale (texte + image) de produits e-commerce.
 
-  1. import (S3 → `data/raw`) *(optionnel, skippable)*
-  2. copy (`data/raw` → `data/preprocessed`)
-  3. features (texte + chemins images) → `artifacts/*.pkl`
-* **docker-modelisation** *(à venir)* : entraînement LSTM (texte) + VGG16 (image) + modèle de combinaison.
-* **docker-prediction** *(à venir)* : inférence sur nouveaux échantillons.
+### Services disponibles
 
-> Le docker-preprocessing est  constitué de 3 parties pouvant être appelées indépendemment.
-* une première partie pour l'importation des données. Celle-ci concerne uniquement les fichiers au format CSV. Les images sont à télécharger directement depuis le site Challengedata.
-* la partie "copy" permet de différencier un stockage des images brutes des images préprocessées (`data/raw` → `data/preprocessed`)
-* la partie "features" prépare les données (initialement des dataframes au format csv de descriptions de produits) et créé des fichiers (-> artifacts/*.pkl ) issus de la tranformation des descriptions par NLTK en tokens de mots. 
+1. **MLflow Server** 
+   - Tracking automatique des expériences
+   - Accessible sur http://localhost:5000
+
+2. **Preprocessing** 
+   - Import des données depuis S3 (optionnel)
+   - Copie `data/raw` → `data/preprocessed`
+   - Extraction de features (texte NLTK + chemins images) → `artifacts/*.pkl`
+
+3. **Training (CPU ou GPU)**
+   - **LSTM** pour la classification de texte
+   - **VGG16** pour la classification d'images
+   - **Modèle combiné** multimodal
+   - Tracking MLflow automatique des métriques et modèles
+
+4. **Prediction**
+   - Inférence sur les données de test
+   - Génération de prédictions au format JSON
+
+5. **API d'inférence FastAPI**
+   - Endpoints pour texte seul, image seule, ou multimodal
+   - Interface Swagger interactive sur http://localhost:8000/docs
+   - Support des uploads d'images et saisie de texte
+
+### Architecture du preprocessing
+
+Le service `preprocess` est modulaire avec 3 étapes indépendantes :
+
+| Étape | Commande | Description |
+|-------|----------|-------------|
+| **import** | `docker run ... preprocess import` | Télécharge les CSV depuis S3. Les images doivent être téléchargées manuellement depuis [Challengedata](https://challengedata.ens.fr/participants/challenges/35/) |
+| **copy** | `docker run ... preprocess copy` | Copie `data/raw` → `data/preprocessed` pour séparer données brutes et traitées |
+| **features** | `docker run ... preprocess features` | Tokenization NLTK du texte et extraction des features → `artifacts/*.pkl` |
+| **all** | `docker run ... preprocess all` | Exécute les 3 étapes séquentiellement | 
+
+---
+
+## ⚡ Quick Start
+
+```bash
+# 1. Cloner le dépôt
+git clone https://github.com/DataScientest-Studio/JUIL25-CMLOPS-RAKUTEN.git
+cd JUIL25-CMLOPS-RAKUTEN
+
+# 2. Corriger les permissions (si nécessaire)
+sudo chown -R $(id -u):$(id -g) mlruns models artifacts logs
+
+# 3. Voir les commandes disponibles
+make help
+
+# 4. Pipeline complet
+make preprocess    # Preprocessing des données
+make train         # Entraînement CPU (ou make train-gpu pour GPU)
+make api           # Lancer l'API
+
+# 5. Accéder aux interfaces
+# - API: http://localhost:8000/docs
+# - MLflow: http://localhost:5000
+```
 
 ---
 
@@ -153,91 +204,381 @@ docker run --rm -u $(id -u):$(id -g) \
   docker-preprocessing
 ```
 
-## ▶️ Exécution : docker-train
 ---
-#### version cpu
 
-docker build -f docker/Dockerfile.train -t docker-train .
+## 🚀 Utilisation avec Makefile (Recommandé)
 
-docker run  all -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
+Le projet dispose d'un **Makefile** qui simplifie l'exécution de tous les services. Voici les commandes principales :
 
+### Commandes de base
 
-#### version gpu
+```bash
+# Afficher toutes les commandes disponibles
+make help
 
-docker build -f docker/Dockerfile.traingpu -t docker-train .
+# Construire toutes les images Docker
+make build
 
-docker run --gpus all -it --rm   -v "$PWD/artifacts:/app/artifacts"   -v "$PWD/models:/app/models"   -v "$PWD/data:/app/data"   -e MODELS_DIR="models"   -e ARTIFACTS_DIR="artifacts" docker-train
+# Lancer tous les services du pipeline (sauf API)
+make up
+```
 
----
-## ▶️ Exécution : docker-predict
+### Pipeline ML complet
 
-docker build -f docker/Dockerfile.predict -t docker-predict .
+#### 1. Preprocessing des données
+```bash
+# Lancer le preprocessing (mode interactif - affiche les logs)
+make preprocess
 
-docker run -it --rm  -v $(pwd)/data:/app/data  docker-predict
+# Lancer en arrière-plan
+make preprocess-bg
+```
 
----
----
-## ▶️ Exécution : docker-api-inference
-docker build -f docker/Dockerfile.api -t docker-api .
+#### 2. Entraînement des modèles
 
-docker run --rm -p 8000:8000  -v "$PWD/models:/app/models"   -v "$PWD/artifacts:/app/artifacts"    docker-api
-
-ou depuis le makefile :  make api
-pour tester 
-
-
-docker compose up -d api
-make api 
-
-
-http://localhost:8000/docs
-
-exemple de texte et d'image ç classer
-
-Exacompta Boîte De 24 Onglets Alphabétiques À Fenêtre 36mm De Largeur Noir,Exacompta Boîte de 24 onglets alphabétiques à fenêtre 
-image_1005548636_produc
-
-
-Services avec profiles: ["cpu"] (mode par défaut) :
-train : Service d'entraînement standard
-predict : Service de prédiction
-api : Service API
-
-Services avec profiles: ["gpu"] (mode GPU) :
-traingpu : Service d'entraînement avec support GPU
-
-Services sans profiles (toujours actifs) :
-mlflow : Serveur MLflow
-preprocess : Préprocessing des données
-test : Tests
-
-
-Impact sur l'exécution :
-1. Commande par défaut (make up ou docker-compose up) :
-
-# Lance SEULEMENT :
-- mlflow (pas de profile)
-- preprocess (pas de profile) 
-
-
-2. Pour lancer le mode CPU :
-docker-compose --profile cpu up
-# Lance : mlflow, preprocess, test + train, predict, api
-
-3. Pour lancer le mode GPU :
-docker-compose --profile gpu up  
-# Lance : mlflow, preprocess, test + traingpu
-
-4. Pour lancer les deux modes :
-docker-compose --profile cpu --profile gpu up
-
-
-# Pour entraînement CPU
+**Version CPU (par défaut)**
+```bash
+# Entraînement interactif (vous voyez les epochs défiler)
 make train
 
-# Pour entraînement GPU
+# Entraînement en arrière-plan
+make train-bg
+
+# Construire uniquement l'image d'entraînement CPU
+make build-train
+```
+
+**Version GPU (si vous avez un GPU NVIDIA)**
+```bash
+# Entraînement GPU interactif (vous voyez les epochs et métriques en temps réel)
 make train-gpu
 
-# Construire uniquement l'image GPU
+# Entraînement GPU en arrière-plan
+make train-gpu-bg
+
+# Construire uniquement l'image d'entraînement GPU
 make build-train-gpu
+```
+
+#### 3. Prédictions
+```bash
+# Lancer les prédictions (mode interactif)
+make predict
+
+# Lancer en arrière-plan
+make predict-bg
+```
+
+#### 4. Tests
+```bash
+# Lancer les tests
+make test
+
+# Lancer en arrière-plan
+make test-bg
+```
+
+### API d'inférence
+
+```bash
+# Lancer l'API (mode interactif)
+make api
+
+# Lancer l'API en arrière-plan
+make api-bg
+
+# L'API est accessible sur : http://localhost:8000/docs
+```
+
+### Commandes de gestion
+
+```bash
+# Arrêter tous les services
+make down
+
+# Voir les logs en temps réel
+make logs
+
+# Voir les logs d'un service spécifique
+make logs-train
+make logs-api
+make logs-predict
+
+# Voir le statut des conteneurs
+make status
+
+# Nettoyer complètement (conteneurs, volumes, images)
+make clean
+```
+
+---
+
+## 🐳 Utilisation directe avec Docker Compose
+
+Si vous préférez utiliser directement `docker-compose`, voici les commandes équivalentes :
+
+### Comprendre les profiles
+
+Le projet utilise des **profiles Docker Compose** pour organiser les services :
+
+- **Sans profile** (toujours actifs) : `mlflow`, `preprocess`, `test`
+- **Profile `cpu`** : `train`, `predict`, `api` (versions CPU)
+- **Profile `gpu`** : `traingpu` (version GPU avec support NVIDIA)
+
+### Commandes Docker Compose
+
+#### Lancer le preprocessing
+```bash
+docker-compose up --build preprocess
+```
+
+#### Lancer l'entraînement
+
+**CPU :**
+```bash
+docker-compose --profile cpu up --build train
+```
+
+**GPU :**
+```bash
+docker-compose --profile gpu up --build traingpu
+```
+
+#### Lancer l'API
+```bash
+docker-compose --profile cpu up --build api
+
+# En arrière-plan
+docker-compose --profile cpu up -d --build api
+
+# Accès : http://localhost:8000/docs
+```
+
+#### Lancer plusieurs services
+```bash
+# Tout le pipeline CPU
+docker-compose --profile cpu up --build
+
+# Tout le pipeline GPU
+docker-compose --profile gpu up --build
+
+# Les deux profils (CPU + GPU)
+docker-compose --profile cpu --profile gpu up --build
+```
+
+#### Commandes de gestion
+```bash
+# Arrêter tous les services
+docker-compose down
+
+# Voir les logs
+docker-compose logs -f
+
+# Logs d'un service spécifique
+docker-compose logs -f train
+docker-compose logs -f api
+
+# Statut des conteneurs
+docker-compose ps
+```
+
+---
+
+## 🔧 Résolution de problèmes
+
+### Problème de permissions sur mlruns
+Si vous rencontrez une erreur `PermissionError` avec le dossier `mlruns` :
+```bash
+sudo chown -R $(id -u):$(id -g) mlruns
+```
+
+### Problème de permissions générales
+```bash
+sudo chown -R $(id -u):$(id -g) mlruns models artifacts logs data
+```
+
+### Reconstruire une image spécifique
+```bash
+# Avec Makefile
+make build-train-gpu
+
+# Avec docker-compose
+docker-compose --profile gpu build traingpu
+```
+
+### Nettoyer complètement Docker
+```bash
+# Avec Makefile
+make clean
+make prune
+
+# Manuellement
+docker-compose down -v --rmi local
+docker system prune -f
+```
+
+---
+
+## 📊 MLflow Tracking
+
+Le serveur MLflow est automatiquement lancé et accessible sur : **http://localhost:5000**
+
+Tous les entraînements (LSTM, VGG16, modèle combiné) sont automatiquement trackés avec :
+- Métriques (loss, accuracy, val_loss, val_accuracy)
+- Paramètres (epochs, batch_size, learning_rate, etc.)
+- Modèles sauvegardés
+
+---
+
+## 🎯 Exemple de workflow complet
+
+```bash
+# 1. Vérifier que tout est prêt
+make help
+
+# 2. Preprocessing des données
+make preprocess
+
+# 3. Entraîner les modèles (CPU ou GPU selon votre config)
+make train        # CPU
+# ou
+make train-gpu    # GPU
+
+# 4. Lancer l'API d'inférence
+make api
+
+# 5. Tester l'API sur http://localhost:8000/docs
+```
+
+### Exemple de test avec l'API
+
+Accédez à http://localhost:8000/docs et testez avec :
+
+**Texte :**
+```
+Exacompta Boîte De 24 Onglets Alphabétiques À Fenêtre 36mm De Largeur Noir,Exacompta Boîte de 24 onglets alphabétiques à fenêtre
+```
+
+**Image :**
+```
+image_1005548636_product_*.jpg
+```
+
+---
+
+
+## 📝 Architecture des services Docker
+
+### Services et Profiles
+
+| Service | Profile | Description | Port |
+|---------|---------|-------------|------|
+| `mlflow` | - (toujours actif) | Serveur de tracking MLflow | 5000 |
+| `preprocess` | - (toujours actif) | Preprocessing des données | - |
+| `test` | - (toujours actif) | Tests unitaires | - |
+| `train` | `cpu` | Entraînement CPU (LSTM + VGG16) | - |
+| `traingpu` | `gpu` | Entraînement GPU (LSTM + VGG16) | - |
+| `predict` | `cpu` | Prédictions sur données de test | - |
+| `api` | `cpu` | API FastAPI d'inférence | 8000 |
+
+### Dépendances entre services
+
+```
+mlflow (démarrage)
+  ↓
+preprocess (se termine)
+  ↓
+train / traingpu (se termine)
+  ↓
+predict (se termine)
+  ↓
+test
+```
+
+---
+
+## 🛠️ Configuration avancée
+
+### Variables d'environnement
+
+Les variables suivantes peuvent être configurées dans un fichier `.env` :
+
+```bash
+# Environnement
+ENV=dev
+LOG_LEVEL=INFO
+
+# MLflow
+MLFLOWTRACKING_URI=http://mlflow:5000
+MLFLOW_EXPERIMENT_NAME=rakuten_classification
+
+# GPU (pour le service traingpu)
+NVIDIA_VISIBLE_DEVICES=all
+
+# User/Group IDs (pour les permissions)
+UID=1000
+GID=1000
+```
+
+### Volumes partagés
+
+Tous les services partagent les volumes suivants :
+- `./data` → `/app/data` (données brutes et preprocessed)
+- `./artifacts` → `/app/artifacts` (features extraites)
+- `./models` → `/app/models` (modèles entraînés)
+- `./logs` → `/app/logs` (logs TensorBoard)
+- `./mlruns` → `/app/mlruns` (artifacts MLflow)
+
+---
+
+## 📚 Commandes utiles
+
+### Makefile - Référence complète
+
+```bash
+# Aide
+make help                    # Affiche toutes les commandes disponibles
+
+# Construction
+make build                   # Construit toutes les images
+make build-preprocess        # Construit l'image preprocessing
+make build-train             # Construit l'image training CPU
+make build-train-gpu         # Construit l'image training GPU
+make build-predict           # Construit l'image prediction
+make build-api               # Construit l'image API
+
+# Lancement global
+make up                      # Lance tous les services (preprocess, train, predict, test) en mode CPU
+
+# Exécution (mode interactif - avec logs)
+make preprocess              # Lance preprocessing
+make train                   # Lance training CPU
+make train-gpu               # Lance training GPU
+make predict                 # Lance prédictions
+make test                    # Lance tests
+make api                     # Lance API
+
+# Exécution (mode arrière-plan)
+make preprocess-bg           # Preprocessing en arrière-plan
+make train-bg                # Training CPU en arrière-plan
+make train-gpu-bg            # Training GPU en arrière-plan
+make predict-bg              # Prédictions en arrière-plan
+make test-bg                 # Tests en arrière-plan
+make api-bg                  # API en arrière-plan
+
+# Gestion
+make up                      # Lance tous les services (preprocess, train, predict, test)
+make down                    # Arrête tous les services
+make restart                 # Redémarre tous les services (down + up)
+make status                  # Affiche le statut des conteneurs
+make logs                    # Affiche tous les logs
+make logs-train              # Logs du training
+make logs-api                # Logs de l'API
+make clean                   # Nettoyage complet
+make prune                   # Nettoyage des ressources Docker
+```
+
+---
+
+
 

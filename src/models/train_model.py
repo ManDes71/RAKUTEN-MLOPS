@@ -238,7 +238,7 @@ class ImageVGG16Model:
 
             history = self.model.fit(
                 train_generator,
-                epochs=5,
+                epochs=2,
                 validation_data=val_generator,
                 callbacks=vgg_callbacks,
             )
