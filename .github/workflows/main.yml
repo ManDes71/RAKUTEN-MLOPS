@@ -53,11 +53,15 @@ jobs:
           aws ssm send-command \
             --instance-ids "i-03b68d8ace4dd19a3" \
             --document-name "AWS-RunShellScript" \
-            --parameters 'commands=["sudo -i -u ubuntu bash << '\''EOF'\''
+            --parameters 'commands=["sudo -u ubuntu bash << '\''EOF'\''
               export HOME=/home/ubuntu
               cd /home/ubuntu
-              whoami && pwd && python3 --version && which python3 > test.txt
-              EOF"]' \
+              source /home/ubuntu/.bashrc
+              whoami
+              pwd
+              python3 --version
+              which python3
+              EOF > /home/ubuntu/test.txt 2>&1"]' \
             --region $AWS_REGION
 
             
