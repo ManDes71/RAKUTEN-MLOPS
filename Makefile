@@ -1,11 +1,13 @@
-.PHONY: help build up down restart logs clean shell preprocess preprocess-bg predict predict-bg train train-bg test test-bg status build-preprocess build-train build-predict build-test
+.PHONY: help build up down restart logs clean shell preprocess preprocess-bg predict predict-bg train train-bg test test-bg api api-bg status build-preprocess build-train build-predict build-test build-api
 
 # Variables
 COMPOSE_FILE = docker-compose.yml
 SERVICE_PREPROCESS = preprocess
 SERVICE_TRAIN = train
+SERVICE_TRAIN_GPU = traingpu
 SERVICE_PREDICT = predict
 SERVICE_TEST = test
+SERVICE_API = api
 
 # Couleurs pour l'affichage
 GREEN = \033[0;32m
@@ -45,9 +47,13 @@ build-predict: ## Construire uniquement l'image de prédiction
 	@echo "$(GREEN)Construction de l'image de prédiction...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) build $(SERVICE_PREDICT)
 
-up: ## Construire et démarrer tous les services
-	@echo "$(GREEN)Démarrage de tous les services...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up --build
+build-api: ## Construire uniquement l'image de l'API
+	@echo "$(GREEN)Construction de l'image de l'API...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) build $(SERVICE_API)
+
+up: ## Construire et démarrer tous les services (sauf API) en mode CPU
+	@echo "$(GREEN)Démarrage de tous les services (sauf API) en mode CPU...$(NC)"
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_PREPROCESS) $(SERVICE_TRAIN) $(SERVICE_PREDICT) $(SERVICE_TEST)
 
 preprocess: ## Lancer le preprocess (mode interactif)
 	@echo "$(GREEN)Démarrage du preprocess...$(NC)"
@@ -59,19 +65,19 @@ preprocess-bg: ## Lancer le preprocess en arrière-plan
 
 train: ## Lancer l'entraînement (mode interactif)
 	@echo "$(GREEN)Démarrage de l'entraînement...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
 
 train-bg: ## Lancer l'entraînement en arrière-plan
 	@echo "$(GREEN)Démarrage de l'entraînement en arrière-plan...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
 
 predict: ## Lancer la prédiction (mode interactif)
 	@echo "$(GREEN)Démarrage de la prédiction...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT)
 
 predict-bg: ## Lancer la prédiction en arrière-plan
 	@echo "$(GREEN)Démarrage de la prédiction en arrière-plan...$(NC)"
-	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
 
 test: ## Lancer les tests (mode interactif)
 	@echo "$(GREEN)Démarrage des tests...$(NC)"
@@ -80,6 +86,26 @@ test: ## Lancer les tests (mode interactif)
 test-bg: ## Lancer les tests en arrière-plan
 	@echo "$(GREEN)Démarrage des tests en arrière-plan...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_TEST)
+
+api: ## Lancer l'API (mode interactif)
+	@echo "$(GREEN)Démarrage de l'API...$(NC)"
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_API)
+
+api-bg: ## Lancer l'API en arrière-plan
+	@echo "$(GREEN)Démarrage de l'API en arrière-plan...$(NC)"
+	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_API)
+
+train-gpu: ## Lancer l'entraînement GPU (mode interactif avec logs)
+	@echo "$(GREEN)Démarrage de l'entraînement GPU...$(NC)"
+	docker-compose --profile gpu -f $(COMPOSE_FILE) up --build --attach $(SERVICE_TRAIN_GPU)
+
+train-gpu-bg: ## Lancer l'entraînement GPU en arrière-plan
+	@echo "$(GREEN)Démarrage de l'entraînement GPU en arrière-plan...$(NC)"
+	docker-compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN_GPU)
+
+build-train-gpu: ## Construire uniquement l'image de training GPU
+	@echo "$(GREEN)Construction de l'image de training GPU...$(NC)"
+	docker-compose --profile gpu -f $(COMPOSE_FILE) build $(SERVICE_TRAIN_GPU)
 
 down: ## Arrêter et supprimer les conteneurs
 	@echo "$(GREEN)Arrêt du service...$(NC)"
@@ -103,6 +129,10 @@ restart-test: ## Redémarrer le service de test
 	@echo "$(GREEN)Redémarrage du service de tset...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_TEST)
 
+restart-api: ## Redémarrer le service de l'API
+	@echo "$(GREEN)Redémarrage du service de l'API...$(NC)"
+	docker-compose -f $(COMPOSE_FILE) restart $(SERVICE_API)
+
 logs: ## Afficher les logs de tous les services
 	docker-compose -f $(COMPOSE_FILE) logs -f
 
@@ -117,6 +147,9 @@ logs-predict: ## Afficher les logs du service de prédiction
 
 logs-test: ## Afficher les logs du service de test
 	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_TEST)
+
+logs-api: ## Afficher les logs du service de l'API
+	docker-compose -f $(COMPOSE_FILE) logs -f $(SERVICE_API)
 
 status: ## Afficher le statut des conteneurs
 	docker-compose -f $(COMPOSE_FILE) ps

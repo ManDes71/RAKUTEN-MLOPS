@@ -1,4 +1,4 @@
-FROM tensorflow/tensorflow:2.14.0-gpu
+FROM tensorflow/tensorflow:2.16.1-gpu
 
 WORKDIR /app
 ENV PIP_NO_CACHE_DIR=1 \
@@ -11,8 +11,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git wget ca-certificates nano bash && \
     rm -rf /var/lib/apt/lists/*
 
-# Dépendances Python
+# Dépendances Python: installer dans un virtualenv isolé pour éviter de modifier
+# les paquets système (distutils) présents dans l'image de base.
 COPY requirements.traingpu.txt /app/requirements.txt
+
+# Créer un virtualenv et l'activer pour les commandes suivantes en modifiant le PATH
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Mettre à jour pip et installer les dépendances dans le venv
 RUN pip install --upgrade pip setuptools wheel && \
     pip install --no-cache-dir -r requirements.txt  
 

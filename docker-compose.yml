@@ -1,4 +1,44 @@
+x-shared-volumes: &shared-volumes
+  - ./data:/app/data
+  - ./artifacts:/app/artifacts
+  - ./models:/app/models
+  - ./scripts:/app/scripts
+  - ./logs:/app/logs
+  - ./api:/app/api
+  - ./mlruns:/app/mlruns
+  - ./mlflow.db:/app/mlflow.db  
+
+x-default-env: &default-env
+  ENV: ${ENV:-dev}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  MLFLOWTRACKING_URI: http://mlflow:5000
+  MLFLOW_EXPERIMENT_NAME: rakuten_classification
+
+
+networks:
+  rakuten-net:
+    driver: bridge
+
 services:
+  mlflow:
+    image: python:3.10-slim
+    container_name: mlflow
+    working_dir: /app
+    command: >
+      sh -c "pip install --no-cache-dir mlflow[extras]==2.15.1 &&
+             export MLFLOW_HOST=0.0.0.0 &&
+             mlflow server
+               --host 0.0.0.0
+               --port 5000
+               --backend-store-uri sqlite:///mlflow.db
+               --default-artifact-root /app/mlruns"
+    ports:
+      - "5000:5000"
+    volumes: *shared-volumes 
+    environment:
+      <<: *default-env
+    networks: [rakuten-net]
+
   preprocess:
     build:
       context: .
@@ -10,18 +50,17 @@ services:
     container_name: ml-preprocess
     user: "${UID:-1000}:${GID:-1000}"
     environment:
-      - PYTHONPATH=/app:/app/src
-      - PYTHONUNBUFFERED=1
-      - PYTHONDONTWRITEBYTECODE=1
-      - RAW_DIR=/app/data/raw
-      - PREPROC_DIR=/app/data/preprocessed
-      - ARTIFACTS_DIR=/app/artifacts
-      - BUCKET_URL=https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/
-      - MODELS_DIR=/app/models
-    volumes:
-      - ./data:/app/data
-      - ./artifacts:/app/artifacts
-      - ./models:/app/models
+      <<: *default-env
+      PYTHONPATH: /app:/app/src
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      RAW_DIR: /app/data/raw
+      PREPROC_DIR: /app/data/preprocessed
+      ARTIFACTS_DIR: /app/artifacts
+      BUCKET_URL: https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/
+      MODELS_DIR: /app/models
+    volumes: *shared-volumes  
+    networks: [rakuten-net]  
     command: ["all"]
     stdin_open: true
     tty: true
@@ -39,20 +78,57 @@ services:
     depends_on:
       preprocess:
         condition: service_completed_successfully
+      mlflow:
+        condition: service_started    
     environment:
-      - PYTHONPATH=/app:/app/src
-      - PYTHONUNBUFFERED=1
-      - PYTHONDONTWRITEBYTECODE=1
-      - MODELS_DIR=/app/models
-      - ARTIFACTS_DIR=/app/artifacts
-    volumes:
-      - ./data:/app/data
-      - ./artifacts:/app/artifacts
-      - ./models:/app/models
-      - ./logs:/app/logs
+      <<: *default-env
+      PYTHONPATH: /app:/app/src
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      MODELS_DIR: /app/models
+      ARTIFACTS_DIR: /app/artifacts
+      MPLCONFIGDIR: /tmp/matplotlib
+    volumes: *shared-volumes 
+    networks: [rakuten-net]  
+    profiles: ["cpu"]   # lance ce service par défaut 
     command: ["all"]
     stdin_open: true
     tty: true
+
+  traingpu:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.traingpu
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: docker-traingpu:latest
+    container_name: ml-train-gpu
+    user: "${UID:-1000}:${GID:-1000}"
+    depends_on:
+      preprocess:
+        condition: service_completed_successfully
+      mlflow:
+        condition: service_started  
+    environment:
+      <<: *default-env
+      NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
+      PYTHONPATH: /app:/app/src
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      MODELS_DIR: /app/models
+      ARTIFACTS_DIR: /app/artifacts
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: ["gpu"]  
+    volumes: *shared-volumes 
+    networks: [rakuten-net] 
+    profiles: ["gpu"]   # ne se lance que si on active le profil GPU 
+    command: ["all"]
+    stdin_open: true
+    tty: true  
 
   predict:
     build:
@@ -70,15 +146,15 @@ services:
       train:
         condition: service_completed_successfully
     environment:
-      - PYTHONPATH=/app:/app/src
-      - PYTHONUNBUFFERED=1
-      - PYTHONDONTWRITEBYTECODE=1
-      - MODELS_DIR=/app/models
-      - ARTIFACTS_DIR=/app/artifacts
-    volumes:
-      - ./data:/app/data
-      - ./artifacts:/app/artifacts
-      - ./models:/app/models
+      <<: *default-env
+      PYTHONPATH: /app:/app/src
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      MODELS_DIR: /app/models
+      ARTIFACTS_DIR: /app/artifacts
+    volumes: *shared-volumes 
+    networks: [rakuten-net]
+    profiles: ["cpu"]   # lance ce service par défaut 
     stdin_open: true
     tty: true
 
@@ -100,14 +176,40 @@ services:
       predict:
         condition: service_completed_successfully
     environment:
-      - PYTHONPATH=/app:/app/src
-      - PYTHONUNBUFFERED=1
-      - PYTHONDONTWRITEBYTECODE=1
-      - MODELS_DIR=/app/models
-      - ARTIFACTS_DIR=/app/artifacts
-    volumes:
-      - ./data:/app/data
-      - ./scripts:/app/scripts
-      - ./models:/app/models
+      <<: *default-env
+      PYTHONPATH: /app:/app/src
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      MODELS_DIR: /app/models
+      ARTIFACTS_DIR: /app/artifacts
+    volumes: *shared-volumes
+    networks: [rakuten-net]  
+    profiles: ["cpu"]   # lance ce service par défaut 
+    stdin_open: true
+    tty: true
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    container_name: ml-api   
+    image: docker-api:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      <<: *default-env
+      PYTHONPATH: /app:/app/src
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      MODELS_DIR: /app/models
+      ARTIFACTS_DIR: /app/artifacts
+    ports:
+      - "8000:8000"
+    volumes: *shared-volumes 
+    networks: [rakuten-net]
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
+    profiles: ["cpu"]   # lance ce service par défaut 
     stdin_open: true
     tty: true
