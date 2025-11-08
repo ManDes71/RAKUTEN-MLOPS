@@ -69,7 +69,50 @@ make api           # Lancer l'API
 # 5. Accéder aux interfaces
 # - API: http://localhost:8000/docs
 # - MLflow: http://localhost:5000
+# - Grafana: http://localhost:3000 (User: Rakuten, Pass: Ml@ps)
 ```
+
+---
+
+## 📊 Monitoring avec Grafana
+
+Le projet intègre un système de monitoring complet avec **Prometheus**, **Pushgateway** et **Grafana**.
+
+### Dashboard Training Performance
+
+Un dashboard Grafana est automatiquement provisionné pour suivre les performances d'entraînement :
+
+**Métriques collectées :**
+- 📈 Durée d'entraînement par modèle (LSTM, VGG16, Concatenate)
+- 🎯 Accuracy et Loss (training et validation)
+- 📊 Taille des datasets
+- ⚙️ Nombre d'epochs complétées
+- ✅ Statut de succès/échec des entraînements
+
+**Pour accéder au monitoring :**
+
+```bash
+# 1. Lancer l'infrastructure de monitoring
+docker-compose up -d mlflow prometheus pushgateway grafana node-exporter
+
+# 2. Reconstruire l'image training (si nécessaire)
+make build-train-gpu
+
+# 3. Lancer un entraînement
+make train-gpu
+
+# 4. Accéder à Grafana
+# URL: http://localhost:3000
+# User: Rakuten
+# Pass: Ml@ps
+
+# 5. Le dashboard "ML Training Performance" est automatiquement disponible
+```
+
+**Interfaces de monitoring :**
+- **Grafana** : http://localhost:3000 (dashboards de visualisation)
+- **Prometheus** : http://localhost:9090 (métriques brutes)
+- **Pushgateway** : http://localhost:9091 (métriques des jobs batch)
 
 ---
 

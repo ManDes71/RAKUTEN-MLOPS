@@ -99,6 +99,19 @@ train-gpu: ## Lancer l'entraînement GPU (mode interactif avec logs)
 	@echo "$(GREEN)Démarrage de l'entraînement GPU...$(NC)"
 	docker-compose --profile gpu -f $(COMPOSE_FILE) up --build --attach $(SERVICE_TRAIN_GPU)
 
+monitoring: ## Lancer l'infrastructure de monitoring (Prometheus, Grafana, Pushgateway)
+	@echo "$(GREEN)Démarrage de l'infrastructure de monitoring...$(NC)"
+	docker-compose up -d mlflow prometheus pushgateway grafana node-exporter
+	@echo "$(GREEN)✓ Monitoring lancé !$(NC)"
+	@echo "  - Grafana: http://localhost:3000 (User: Rakuten, Pass: Ml@ps)"
+	@echo "  - Prometheus: http://localhost:9090"
+	@echo "  - Pushgateway: http://localhost:9091"
+	@echo "  - MLflow: http://localhost:5000"
+
+monitoring-stop: ## Arrêter l'infrastructure de monitoring
+	@echo "$(YELLOW)Arrêt de l'infrastructure de monitoring...$(NC)"
+	docker-compose stop mlflow prometheus pushgateway grafana node-exporter
+
 train-gpu-bg: ## Lancer l'entraînement GPU en arrière-plan
 	@echo "$(GREEN)Démarrage de l'entraînement GPU en arrière-plan...$(NC)"
 	docker-compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN_GPU)

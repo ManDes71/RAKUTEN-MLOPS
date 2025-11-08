@@ -1,17 +1,18 @@
 import tensorflow as tf
 from tensorflow.keras.preprocessing.text import Tokenizer
 from tensorflow.keras.preprocessing.sequence import pad_sequences
-from tensorflow.keras.layers import Input, Embedding, LSTM, Dense
+from tensorflow.keras.layers import Input, Embedding, LSTM, Dense, Dropout
 from tensorflow.keras.models import Model
-from tensorflow.keras.callbacks import ModelCheckpoint, EarlyStopping, TensorBoard
-from tensorflow.keras.applications.vgg16 import VGG16
-from tensorflow.keras.layers import Input, Dense, Flatten
+from tensorflow.keras.callbacks import ModelCheckpoint, EarlyStopping, TensorBoard, ReduceLROnPlateau
+from tensorflow.keras.optimizers import Adam
+from tensorflow.keras.applications import MobileNetV2
+from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
+from tensorflow.keras.layers import Input, Dense, Flatten, Dropout, GlobalAveragePooling2D
 from tensorflow.keras.models import Model
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
 import pandas as pd
 from sklearn.utils import resample
 import numpy as np
-from tensorflow.keras.applications.vgg16 import preprocess_input
 from tensorflow.keras.preprocessing.image import img_to_array, load_img
 from sklearn.metrics import accuracy_score
 from tensorflow import keras
@@ -131,8 +132,11 @@ class TextLSTMModel:
             mlflow.keras.log_model(self.model, "lstm_model")
             mlflow.log_artifact("models/tokenizer_config.json")
             mlflow.log_artifact("models/best_lstm_model.h5")
+            
+            # Retourner l'historique pour le monitoring
+            return history
 
-class ImageVGG16Model:
+class ImageMobileNetV2Model:
     def __init__(self):
         self.model = None
 
@@ -141,14 +145,20 @@ class ImageVGG16Model:
         batch_size = 32
         num_classes = 27
 
-        with mlflow.start_run(run_name="vgg16_training"):
+        with mlflow.start_run(run_name="mobilenetv2_training"):
             mlflow.log_params({
-                "base_model": "VGG16",
+                "base_model": "MobileNetV2",
                 "input_shape": (224, 224, 3),
                 "num_classes": 27,
-                "frozen_layers": True,
-                "epochs": 5,
+                "frozen_layers": "all",
+                "trainable_layers": 0,
+                "epochs": 10,
                 "batch_size": batch_size,
+                "optimizer": "Adam",
+                "learning_rate": 0.0005,
+                "data_augmentation": True,
+                "reduce_lr_on_plateau": True,
+                "pooling": "GlobalAveragePooling2D",
             })
 
             # Créer les DataFrames avec noms de colonnes explicites
@@ -157,8 +167,17 @@ class ImageVGG16Model:
             df_train = pd.concat([X_train, y_train_renamed], axis=1)
             df_val = pd.concat([X_val, y_val_renamed], axis=1)
 
-            # Créer un générateur d'images pour le set d'entraînement
-            train_datagen = ImageDataGenerator()  # Normalisation des valeurs de pixel
+            # Créer un générateur d'images pour le set d'entraînement avec augmentation de données
+            train_datagen = ImageDataGenerator(
+                preprocessing_function=preprocess_input,  # Prétraitement VGG16
+                rotation_range=20,          # Rotation aléatoire jusqu'à 20°
+                width_shift_range=0.2,      # Décalage horizontal de 20%
+                height_shift_range=0.2,     # Décalage vertical de 20%
+                horizontal_flip=True,       # Miroir horizontal aléatoire
+                zoom_range=0.2,             # Zoom aléatoire de 20%
+                shear_range=0.15,           # Cisaillement de 15%
+                fill_mode='nearest'         # Remplissage des pixels après transformation
+            )
             train_generator = train_datagen.flow_from_dataframe(
                 dataframe=df_train,
                 x_col="image_path",
@@ -169,8 +188,8 @@ class ImageVGG16Model:
                 shuffle=True,
             )
 
-            # Créer un générateur d'images pour le set de validation
-            val_datagen = ImageDataGenerator()  # Normalisation des valeurs de pixel
+            # Créer un générateur d'images pour le set de validation (sans augmentation, juste prétraitement)
+            val_datagen = ImageDataGenerator(preprocessing_function=preprocess_input)
             val_generator = val_datagen.flow_from_dataframe(
                 dataframe=df_val,
                 x_col="image_path",
@@ -183,31 +202,42 @@ class ImageVGG16Model:
 
     # Logger la correspondance des classes (indice -> label)
             try:
-                mlflow.log_dict(train_generator.class_indices, "vgg16_class_indices.json")
+                mlflow.log_dict(train_generator.class_indices, "mobilenetv2_class_indices.json")
             except Exception:
                 pass
 
 
             image_input = Input(
                 shape=(224, 224, 3)
-            )  # Adjust input shape according to your images
+            )  # MobileNetV2 utilise également 224x224
 
-            vgg16_base = VGG16(
+            mobilenet_base = MobileNetV2(
                 include_top=False, weights="imagenet", input_tensor=image_input
             )
 
-            x = vgg16_base.output
-            x = Flatten()(x)
-            x = Dense(256, activation="relu")(x)  # Add some additional layers if needed
+            x = mobilenet_base.output
+            # MobileNetV2 recommande GlobalAveragePooling2D au lieu de Flatten
+            x = GlobalAveragePooling2D()(x)
+            # Architecture améliorée avec plus de couches et Dropout
+            x = Dense(512, activation="relu")(x)
+            x = Dropout(0.5)(x)  # Dropout pour réduire l'overfitting
+            x = Dense(256, activation="relu")(x)
+            x = Dropout(0.3)(x)
+            x = Dense(128, activation="relu")(x)
+            x = Dropout(0.2)(x)
             output = Dense(num_classes, activation="softmax")(x)
 
-            self.model = Model(inputs=vgg16_base.input, outputs=output)
+            self.model = Model(inputs=mobilenet_base.input, outputs=output)
 
-            for layer in vgg16_base.layers:
+            # Transfer learning : geler toutes les couches MobileNetV2
+            for layer in mobilenet_base.layers:
                 layer.trainable = False
 
+            # Optimiseur Adam avec learning rate adaptatif (ReduceLROnPlateau le réduira automatiquement)
+            optimizer = Adam(learning_rate=0.0005)
+            
             self.model.compile(
-                optimizer="adam", loss="categorical_crossentropy", metrics=["accuracy"]
+                optimizer=optimizer, loss="categorical_crossentropy", metrics=["accuracy"]
             )
             
             # Callback MLflow pour suivre les métriques à chaque époque
@@ -225,22 +255,29 @@ class ImageVGG16Model:
                         mlflow.log_metrics(metrics, step=epoch)
 
 
-            vgg_callbacks = [
+            mobilenet_callbacks = [
                 ModelCheckpoint(
-                    filepath="models/best_vgg16_model.h5", save_best_only=True
+                    filepath="models/best_mobilenetv2_model.h5", save_best_only=True
                 ),  # Enregistre le meilleur modèle
                 EarlyStopping(
-                    patience=3, restore_best_weights=True
+                    patience=5, restore_best_weights=True
                 ),  # Arrête l'entraînement si la performance ne s'améliore pas
+                ReduceLROnPlateau(
+                    monitor='val_accuracy',
+                    factor=0.5,
+                    patience=2,
+                    min_lr=1e-7,
+                    verbose=1
+                ),  # Réduit le learning rate quand la performance stagne
                 TensorBoard(log_dir="logs"),  # Enregistre les journaux pour TensorBoard
                 MLflowMetricsLogger(),
             ]
 
             history = self.model.fit(
                 train_generator,
-                epochs=2,
+                epochs=10,
                 validation_data=val_generator,
-                callbacks=vgg_callbacks,
+                callbacks=mobilenet_callbacks,
             )
 
             # Logger les métriques finales (dernière époque)
@@ -267,9 +304,12 @@ class ImageVGG16Model:
             except Exception:
                 pass
 
-            # Logger le modèle et les artifacts spécifiques à VGG16
-            mlflow.keras.log_model(self.model, "vgg16_model")
-            mlflow.log_artifact("models/best_vgg16_model.h5")
+            # Logger le modèle et les artifacts spécifiques à MobileNetV2
+            mlflow.keras.log_model(self.model, "mobilenetv2_model")
+            mlflow.log_artifact("models/best_mobilenetv2_model.h5")
+            
+            # Retourner l'historique pour le monitoring
+            return history
 
 
 class concatenate:
@@ -354,7 +394,7 @@ class concatenate:
             try:
                 mlflow.log_metrics({
                     "lstm_prediction_samples": len(lstm_proba),
-                    "vgg16_prediction_samples": len(vgg16_proba),
+                    "mobilenetv2_prediction_samples": len(vgg16_proba),
                     "total_samples_processed": len(new_X_train)
                 })
             except Exception:

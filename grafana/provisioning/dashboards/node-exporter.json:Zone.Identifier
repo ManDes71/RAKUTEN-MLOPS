@@ -1,0 +1,4 @@
+[ZoneTransfer]
+ZoneId=3
+ReferrerUrl=http://srv760863.hstgr.cloud:3000/d/rYdddlPWk/node-exporter-full?orgId=1&from=now-24h&to=now&timezone=browser&var-ds_prometheus=prometheus&var-job=node-exporter&var-nodename=f18c2836dd72&var-node=node-exporter:9100&refresh=1m&shareView=export
+HostUrl=http://srv760863.hstgr.cloud:3000/

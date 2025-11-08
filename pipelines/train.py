@@ -1,18 +1,23 @@
 import os
 import pickle, argparse
 import json
+import time
 from joblib import load
 from pathlib import Path
-from models.train_model import TextLSTMModel, ImageVGG16Model, concatenate
+from models.train_model import TextLSTMModel, ImageMobileNetV2Model, concatenate
 from tensorflow import keras
 import tensorflow as tf
 import logging
+from monitoring.metrics import TrainingMetrics
 
 MODELS_DIR = os.environ.get("MODELS_DIR", "models")
 ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", "artifacts")
 
 logger = logging.getLogger(__name__)
 logger.info('training models')
+
+# Initialiser le système de métriques
+metrics = TrainingMetrics(job_name='ml_training')
 
 def load_entries(file_path = ARTIFACTS_DIR):
     print("load entries")
@@ -24,29 +29,81 @@ def load_entries(file_path = ARTIFACTS_DIR):
 
 def text_train(X_train, y_train, X_val, y_val):
     print("Training LSTM Model")
+    
+    # Enregistrer le début de l'entraînement
+    metrics.record_training_start('lstm', len(X_train), len(X_val))
+    
+    start_time = time.time()
     text_lstm_model = TextLSTMModel()
-    text_lstm_model.preprocess_and_fit(X_train, y_train, X_val, y_val)
-    print("Finished training LSTM")
+    
+    try:
+        history = text_lstm_model.preprocess_and_fit(X_train, y_train, X_val, y_val)
+        duration = time.time() - start_time
+        
+        # Enregistrer et pusher les métriques
+        metrics.record_training_metrics('lstm', history, duration)
+        metrics.push_metrics()
+        
+        print(f"Finished training LSTM (duration: {duration:.2f}s)")
+    except Exception as e:
+        logger.error(f"LSTM training failed: {e}")
+        metrics.record_training_failure('lstm', 'training')
+        metrics.push_metrics()
+        raise
 
 def image_train(X_train, y_train, X_val, y_val):
-    print("Training VGG")
-    # Train VGG16 model
-    image_vgg16_model = ImageVGG16Model()
-    image_vgg16_model.preprocess_and_fit(X_train, y_train, X_val, y_val)
-    print("Finished training VGG")
+    print("Training MobileNetV2")
+    
+    # Enregistrer le début de l'entraînement
+    metrics.record_training_start('mobilenetv2', len(X_train), len(X_val))
+    
+    start_time = time.time()
+    image_mobilenet_model = ImageMobileNetV2Model()
+    
+    try:
+        history = image_mobilenet_model.preprocess_and_fit(X_train, y_train, X_val, y_val)
+        duration = time.time() - start_time
+        
+        # Enregistrer et pusher les métriques
+        metrics.record_training_metrics('mobilenetv2', history, duration)
+        metrics.push_metrics()
+        
+        print(f"Finished training MobileNetV2 (duration: {duration:.2f}s)")
+    except Exception as e:
+        logger.error(f"MobileNetV2 training failed: {e}")
+        metrics.record_training_failure('mobilenetv2', 'training')
+        metrics.push_metrics()
+        raise
 
 def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None):
-    with open(os.path.join(file_path, "tokenizer_config.json"), "r", encoding="utf-8") as json_file:
-        tokenizer_config = json_file.read()
-    tokenizer = tf.keras.preprocessing.text.tokenizer_from_json(tokenizer_config)
-    lstm = keras.models.load_model(os.path.join(file_path, "best_lstm_model.h5"))
-    vgg16 = keras.models.load_model(os.path.join(file_path, "best_vgg16_model.h5"))
-
     print("Training the concatenate model")
-    model_concatenate = concatenate(tokenizer, lstm, vgg16)
-    lstm_proba, vgg16_proba, new_y_train = model_concatenate.predict(X_train, y_train)
-    best_weights = model_concatenate.optimize(lstm_proba, vgg16_proba, new_y_train)
-    print("Finished training concatenate model")
+    start_time = time.time()
+    
+    try:
+        with open(os.path.join(file_path, "tokenizer_config.json"), "r", encoding="utf-8") as json_file:
+            tokenizer_config = json_file.read()
+        tokenizer = tf.keras.preprocessing.text.tokenizer_from_json(tokenizer_config)
+        lstm = keras.models.load_model(os.path.join(file_path, "best_lstm_model.h5"))
+        mobilenet = keras.models.load_model(os.path.join(file_path, "best_mobilenetv2_model.h5"))
+
+        model_concatenate = concatenate(tokenizer, lstm, mobilenet)
+        lstm_proba, mobilenet_proba, new_y_train = model_concatenate.predict(X_train, y_train)
+        best_weights = model_concatenate.optimize(lstm_proba, mobilenet_proba, new_y_train)
+        
+        duration = time.time() - start_time
+        
+        # Enregistrer le succès (pas d'historique Keras pour ce modèle)
+        metrics.training_duration.labels(model_type='concatenate', stage='optimization').set(duration)
+        metrics.training_success.labels(model_type='concatenate', stage='optimization').set(1)
+        metrics.last_training_timestamp.labels(model_type='concatenate').set(time.time())
+        metrics.push_metrics()
+        
+        print(f"Finished training concatenate model (duration: {duration:.2f}s)")
+    except Exception as e:
+        logger.error(f"Concatenate training failed: {e}")
+        metrics.record_training_failure('concatenate', 'optimization')
+        metrics.push_metrics()
+        raise
 
     with open(os.path.join(file_path, "best_weights.pkl"), "wb") as file:
         pickle.dump(best_weights, file)

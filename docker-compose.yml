@@ -6,7 +6,7 @@ x-shared-volumes: &shared-volumes
   - ./logs:/app/logs
   - ./api:/app/api
   - ./mlruns:/app/mlruns
-  - ./mlflow.db:/app/mlflow.db  
+  - ./mlflow.db:/app/mlflow.db
 
 x-default-env: &default-env
   ENV: ${ENV:-dev}
@@ -213,3 +213,86 @@ services:
     profiles: ["cpu"]   # lance ce service par défaut 
     stdin_open: true
     tty: true
+
+  prometheus:
+    image: prom/prometheus:v3.7.2
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/:/etc/prometheus/:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks: [rakuten-net]
+    healthcheck:
+      test: ["CMD-SHELL", "(curl -fsS http://localhost:9090/-/ready 2>/dev/null || wget -q --spider http://localhost:9090/-/ready 2>/dev/null) || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3   
+    restart: unless-stopped
+   
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.10.2
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.rootfs=/rootfs'
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.ignored-mount-points=^/(sys|proc|dev|host|etc|rootfs/var/lib/docker/containers|rootfs/var/lib/docker/overlay2|rootfs/run/docker/netns|rootfs/var/lib/docker/aufs)($|/)'
+    networks: [rakuten-net]
+    ports:
+      - "9100:9100"
+    restart: always  
+
+  grafana:
+    image: grafana/grafana:12.2
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=Rakuten
+      - GF_SECURITY_ADMIN_PASSWORD=Ml@ps  
+   # environment:
+   #   - GF_AUTH_ANONYMOUS_ENABLED=true
+   #   - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+   #   - GF_SECURITY_ALLOW_EMBEDDING=true
+   #   - GF_SECURITY_COOKIE_SECURE=false
+   #   - GF_SECURITY_COOKIE_SAMESITE=none  
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning/:/etc/grafana/provisioning/:ro
+    networks: [rakuten-net]
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+  pushgateway:
+    image: prom/pushgateway:v1.11.1
+    container_name: pushgateway
+    networks: [rakuten-net] 
+    ports:
+      - "9091:9091"                 # si tu veux y accéder depuis l'hôte
+    volumes:
+      - pushgw_data:/data          # persistance du fichier si demandé
+    command:
+      - '--web.listen-address=:9091'
+      - '--web.enable-admin-api'            # utile pour management via HTTP
+      - '--persistence.file=/data/metrics.store'   # active la persistance
+      - '--persistence.interval=1m'         # fréquence d'écriture
+    restart: unless-stopped
+      
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+  pushgw_data:
+   
