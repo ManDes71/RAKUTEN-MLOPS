@@ -111,6 +111,8 @@ artifacts/**
 # /models/
 .dvc/config.local
 
+mlruns/
+
 # /nltk_data
 nltk_data/
 
