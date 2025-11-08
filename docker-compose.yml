@@ -87,7 +87,6 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
-      MPLCONFIGDIR: /tmp/matplotlib
     volumes: *shared-volumes 
     networks: [rakuten-net]  
     profiles: ["cpu"]   # lance ce service par défaut 
