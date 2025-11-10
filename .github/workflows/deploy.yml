@@ -1,4 +1,4 @@
-name: Déploiement sur EC2 via SSM
+name: pipeline-deploy-ec2-ssm
 
 on:
   push:
