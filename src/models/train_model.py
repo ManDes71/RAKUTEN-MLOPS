@@ -147,7 +147,7 @@ class ImageVGG16Model:
                 "input_shape": (224, 224, 3),
                 "num_classes": 27,
                 "frozen_layers": True,
-                "epochs": 5,
+                "epochs": 1,
                 "batch_size": batch_size,
             })
 
