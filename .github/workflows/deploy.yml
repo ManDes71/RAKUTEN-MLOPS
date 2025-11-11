@@ -62,16 +62,11 @@ jobs:
       - name: Déploiement application (asynchrone)
         run: |
           echo "Lancement du déploiement distant (en tâche de fond via SSM)..."
-
-          COMMAND_ID=$(aws ssm send-command \
+          aws ssm send-command \
             --instance-ids "${{ secrets.EC2_INSTANCE_ID }}" \
             --document-name "AWS-RunShellScript" \
-            --parameters 'commands=["sudo -u ubuntu bash -i -c \"cd /opt/MLOps/rakuten && source /home/ubuntu/.bashrc && ./setup.sh \" > /home/ubuntu/deploy.log 2>&1 &"]' \
-            --cloud-watch-output-config '{"CloudWatchOutputEnabled":true,"CloudWatchLogGroupName":"/aws/ssm/run-command"}' \
-            --output text \
-            --query 'Command.CommandId')
-
-          echo "Command ID : $COMMAND_ID"
+            --parameters 'commands=["sudo -u ubuntu bash -i -c \"cd /opt/MLOps/rakuten && source /home/ubuntu/.bashrc && # git pull origin main && echo $(pwd) && ./setup.sh  \" > /home/ubuntu/deploy.log 2>&1"]' \
+            --cloud-watch-output-config '{"CloudWatchOutputEnabled":true,"CloudWatchLogGroupName":"/aws/ssm/run-command"}'
           echo ""
           echo "Déploiement lancé sur l’EC2."
           echo "Le processus s’exécutera en tâche de fond (durée estimée : plusieurs heures)."
