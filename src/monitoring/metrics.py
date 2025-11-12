@@ -95,6 +95,14 @@ class TrainingMetrics:
             registry=self.registry
         )
         
+        # Indicateur d'entraînement en cours
+        self.training_in_progress = Gauge(
+            'ml_training_in_progress',
+            'Whether training is currently in progress (1=in progress, 0=idle)',
+            ['model_type'],
+            registry=self.registry
+        )
+        
         logger.info(f"TrainingMetrics initialized for job: {job_name}")
     
     def record_training_start(self, model_type, train_size, val_size):
@@ -108,6 +116,7 @@ class TrainingMetrics:
         """
         self.dataset_size.labels(split='train', model_type=model_type).set(train_size)
         self.dataset_size.labels(split='val', model_type=model_type).set(val_size)
+        self.training_in_progress.labels(model_type=model_type).set(1)  # Marquer comme en cours
         logger.info(f"Training started for {model_type}: train={train_size}, val={val_size}")
     
     def record_training_metrics(self, model_type, history, duration):
@@ -138,6 +147,7 @@ class TrainingMetrics:
             self.epochs_completed.labels(model_type=model_type).set(num_epochs)
             self.training_success.labels(model_type=model_type, stage='training').set(1)
             self.last_training_timestamp.labels(model_type=model_type).set(time.time())
+            self.training_in_progress.labels(model_type=model_type).set(0)  # Marquer comme terminé
             
             logger.info(f"Metrics recorded for {model_type}: "
                        f"val_acc={final_val_acc:.4f}, val_loss={final_val_loss:.4f}, "
@@ -156,6 +166,7 @@ class TrainingMetrics:
             stage: Étape qui a échoué
         """
         self.training_success.labels(model_type=model_type, stage=stage).set(0)
+        self.training_in_progress.labels(model_type=model_type).set(0)  # Marquer comme terminé (échec)
         logger.error(f"Training failure recorded for {model_type} at stage {stage}")
     
     def push_metrics(self):
@@ -166,6 +177,49 @@ class TrainingMetrics:
         except Exception as e:
             logger.error(f"Failed to push metrics to Pushgateway: {e}")
             raise
+    
+    def get_validation_accuracy(self, model_type):
+        """
+        Récupère la dernière accuracy de validation enregistrée pour un modèle
+        
+        Args:
+            model_type: Type de modèle (lstm, mobilenetv2, concatenate)
+            
+        Returns:
+            float: Dernière accuracy de validation, ou 0 si non disponible
+        """
+        try:
+            # Récupérer la métrique depuis le registre Prometheus
+            for metric in self.registry.collect():
+                if metric.name == 'ml_validation_final_accuracy':
+                    for sample in metric.samples:
+                        if sample.labels.get('model_type') == model_type:
+                            return sample.value
+            return 0.0
+        except Exception as e:
+            logger.error(f"Error retrieving validation accuracy for {model_type}: {e}")
+            return 0.0
+    
+    def get_validation_loss(self, model_type):
+        """
+        Récupère la dernière loss de validation enregistrée pour un modèle
+        
+        Args:
+            model_type: Type de modèle (lstm, mobilenetv2, concatenate)
+            
+        Returns:
+            float: Dernière loss de validation, ou 0 si non disponible
+        """
+        try:
+            for metric in self.registry.collect():
+                if metric.name == 'ml_validation_final_loss':
+                    for sample in metric.samples:
+                        if sample.labels.get('model_type') == model_type:
+                            return sample.value
+            return 0.0
+        except Exception as e:
+            logger.error(f"Error retrieving validation loss for {model_type}: {e}")
+            return 0.0
     
     def record_and_push(self, model_type, history, duration, train_size=None, val_size=None):
         """

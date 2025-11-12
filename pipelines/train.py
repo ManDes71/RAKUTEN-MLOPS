@@ -2,6 +2,11 @@ import os
 import pickle, argparse
 import json
 import time
+import requests
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from datetime import datetime
 from joblib import load
 from pathlib import Path
 from models.train_model import TextLSTMModel, ImageMobileNetV2Model, concatenate
@@ -12,12 +17,223 @@ from monitoring.metrics import TrainingMetrics
 
 MODELS_DIR = os.environ.get("MODELS_DIR", "models")
 ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", "artifacts")
+API_WEBHOOK_URL = os.environ.get("API_WEBHOOK_URL", "http://api:8000/webhooks/training-complete")
+
+# Configuration Email
+SMTP_SENDER = os.environ.get("SMTP_SENDER")
+NOTIFICATION_EMAILS = os.environ.get("NOTIFICATION_EMAIL", "")  # Support multiple emails
+SMTP_SERVER = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD")
 
 logger = logging.getLogger(__name__)
 logger.info('training models')
 
 # Initialiser le système de métriques
 metrics = TrainingMetrics(job_name='ml_training')
+
+# ==================== NOTIFICATION FUNCTIONS ====================
+
+def write_training_status(status, metrics_data=None, error=None):
+    """Écrit le statut d'entraînement dans un fichier JSON"""
+    status_file = Path(ARTIFACTS_DIR) / "training_status.json"
+    
+    data = {
+        "status": status,  # "running", "completed", "failed"
+        "timestamp": datetime.now().isoformat(),
+        "metrics": metrics_data or {},
+        "error": error
+    }
+    
+    try:
+        status_file.write_text(json.dumps(data, indent=2))
+        logger.info(f"✅ Training status written: {status}")
+    except Exception as e:
+        logger.error(f"Failed to write training status: {e}")
+
+def send_email_notification(status, metrics_data):
+    """Envoie une notification par email (supporte plusieurs destinataires)"""
+    if not SMTP_SENDER or not NOTIFICATION_EMAILS or not SMTP_PASSWORD:
+        logger.debug("Email not configured, skipping notification")
+        return
+    
+    # Parse multiple emails (séparés par virgule ou point-virgule)
+    email_list = [email.strip() for email in NOTIFICATION_EMAILS.replace(';', ',').split(',') if email.strip()]
+    
+    if not email_list:
+        logger.warning("No valid email addresses found in NOTIFICATION_EMAIL")
+        return
+    
+    # Emoji selon le statut
+    emoji = "🎉" if status == "completed" else "❌" if status == "failed" else "🚀"
+    subject = f"{emoji} Rakuten ML - Entraînement {status}"
+    
+    # Construction du corps HTML
+    metrics_html = ""
+    if metrics_data:
+        metrics_html = "<h3>Métriques d'entraînement :</h3><ul>"
+        if "lstm_accuracy" in metrics_data:
+            metrics_html += f"<li><strong>LSTM Accuracy:</strong> {metrics_data['lstm_accuracy']:.2%}</li>"
+        if "mobilenetv2_accuracy" in metrics_data:
+            metrics_html += f"<li><strong>MobileNetV2 Accuracy:</strong> {metrics_data['mobilenetv2_accuracy']:.2%}</li>"
+        if "total_duration" in metrics_data:
+            duration_min = metrics_data['total_duration'] / 60
+            metrics_html += f"<li><strong>Durée totale:</strong> {duration_min:.1f} minutes ({metrics_data['total_duration']:.1f}s)</li>"
+        if "step" in metrics_data:
+            metrics_html += f"<li><strong>Étape:</strong> {metrics_data['step']}</li>"
+        metrics_html += "</ul>"
+    
+    error_html = ""
+    if status == "failed" and "error" in (metrics_data or {}):
+        error_html = f"<h3 style='color: red;'>Erreur :</h3><pre>{metrics_data['error']}</pre>"
+    
+    body = f"""
+    <html>
+      <head></head>
+      <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+        <div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
+          <h2 style="color: {'#28a745' if status == 'completed' else '#dc3545' if status == 'failed' else '#007bff'};">
+            {emoji} Entraînement ML {status.upper()}
+          </h2>
+          
+          {metrics_html}
+          {error_html}
+          
+          <hr style="margin: 20px 0; border: none; border-top: 1px solid #ddd;">
+          
+          <p style="color: #666; font-size: 0.9em;">
+            <strong>Timestamp:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}<br>
+            <strong>Projet:</strong> Rakuten Classification ML<br>
+          </p>
+          
+          <p style="margin-top: 20px;">
+            <a href="http://localhost:3000" style="display: inline-block; padding: 10px 20px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px;">
+              📊 Voir le Dashboard Grafana
+            </a>
+          </p>
+        </div>
+      </body>
+    </html>
+    """
+    
+    try:
+        msg = MIMEMultipart('alternative')
+        msg['From'] = SMTP_SENDER
+        msg['To'] = ', '.join(email_list)  # Join multiple emails
+        msg['Subject'] = subject
+        
+        msg.attach(MIMEText(body, 'html'))
+        
+        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
+            server.starttls()
+            server.login(SMTP_SENDER, SMTP_PASSWORD)
+            server.send_message(msg)
+        
+        logger.info(f"✅ Email notification sent to {len(email_list)} recipient(s): {', '.join(email_list)}")
+    except Exception as e:
+        logger.error(f"Failed to send email notification: {e}")
+
+def notify_slack(status, metrics_data):
+    """Envoie une notification Slack (désactivé)"""
+    logger.debug("Slack notifications disabled")
+    return
+    
+    # Emoji selon le statut
+    emoji = "🎉" if status == "completed" else "❌" if status == "failed" else "🚀"
+    
+    # Construction du message
+    fields = []
+    if metrics_data:
+        if "lstm_accuracy" in metrics_data:
+            fields.append({
+                "type": "mrkdwn",
+                "text": f"*LSTM Accuracy:*\n{metrics_data['lstm_accuracy']:.2%}"
+            })
+        if "mobilenetv2_accuracy" in metrics_data:
+            fields.append({
+                "type": "mrkdwn",
+                "text": f"*MobileNetV2 Accuracy:*\n{metrics_data['mobilenetv2_accuracy']:.2%}"
+            })
+        if "total_duration" in metrics_data:
+            duration_min = metrics_data['total_duration'] / 60
+            fields.append({
+                "type": "mrkdwn",
+                "text": f"*Durée totale:*\n{duration_min:.1f} min"
+            })
+        fields.append({
+            "type": "mrkdwn",
+            "text": f"*Status:*\n{emoji} {status.upper()}"
+        })
+    
+    payload = {
+        "text": f"{emoji} Entraînement Rakuten ML",
+        "blocks": [
+            {
+                "type": "header",
+                "text": {
+                    "type": "plain_text",
+                    "text": f"{emoji} Entraînement ML terminé"
+                }
+            },
+            {
+                "type": "section",
+                "fields": fields if fields else [
+                    {"type": "mrkdwn", "text": f"*Status:*\n{status}"}
+                ]
+            },
+            {
+                "type": "context",
+                "elements": [
+                    {
+                        "type": "mrkdwn",
+                        "text": f"Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                    }
+                ]
+            }
+        ]
+    }
+    
+    try:
+        response = requests.post(SLACK_WEBHOOK_URL, json=payload, timeout=5)
+        if response.status_code == 200:
+            logger.info("✅ Slack notification sent")
+        else:
+            logger.warning(f"Slack notification failed: {response.status_code}")
+    except Exception as e:
+        logger.error(f"Failed to send Slack notification: {e}")
+
+def notify_api_webhook(status, metrics_data):
+    """Envoie une notification au webhook de l'API"""
+    try:
+        payload = {
+            "status": status,
+            "timestamp": datetime.now().isoformat(),
+            "metrics": metrics_data
+        }
+        response = requests.post(API_WEBHOOK_URL, json=payload, timeout=5)
+        if response.status_code == 200:
+            logger.info("✅ API webhook notification sent")
+        else:
+            logger.warning(f"API webhook failed: {response.status_code}")
+    except Exception as e:
+        logger.warning(f"Failed to send API webhook (API may not be running): {e}")
+
+def notify_training_complete(status, metrics_data=None, error=None):
+    """Notification multi-canal de fin d'entraînement"""
+    logger.info(f"📢 Sending notifications: status={status}")
+    
+    # 1. Fichier de statut (toujours)
+    write_training_status(status, metrics_data, error)
+    
+    # 2. Email (si configuré)
+    if status in ["completed", "failed"]:
+        send_email_notification(status, metrics_data or {})
+    
+    # 3. Webhook API (si disponible)
+    if status in ["completed", "failed"]:
+        notify_api_webhook(status, metrics_data or {})
+
+# ==================== END NOTIFICATION FUNCTIONS ====================
 
 def load_entries(file_path = ARTIFACTS_DIR):
     print("load entries")
@@ -32,6 +248,7 @@ def text_train(X_train, y_train, X_val, y_val):
     
     # Enregistrer le début de l'entraînement
     metrics.record_training_start('lstm', len(X_train), len(X_val))
+    metrics.push_metrics()  # ← PUSH immédiatement pour que Grafana voit "EN COURS"
     
     start_time = time.time()
     text_lstm_model = TextLSTMModel()
@@ -56,6 +273,7 @@ def image_train(X_train, y_train, X_val, y_val):
     
     # Enregistrer le début de l'entraînement
     metrics.record_training_start('mobilenetv2', len(X_train), len(X_val))
+    metrics.push_metrics()  # ← PUSH immédiatement pour que Grafana voit "EN COURS"
     
     start_time = time.time()
     image_mobilenet_model = ImageMobileNetV2Model()
@@ -126,20 +344,48 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None):
 
 
 def main():
-    X_train, y_train, X_val, y_val = load_entries()
+    overall_start_time = time.time()
+    training_metrics = {}
+    
+    # Notification de démarrage
+    notify_training_complete("running", {"message": "Training started"})
+    
+    try:
+        X_train, y_train, X_val, y_val = load_entries()
 
-    parser = argparse.ArgumentParser(description="Training pipeline")
-    parser.add_argument("step", nargs="?", default="all",
-                        choices=["all","allButImage","text","image","concatenate"],
-                        help="Etape à exécuter")
-    args = parser.parse_args()
+        parser = argparse.ArgumentParser(description="Training pipeline")
+        parser.add_argument("step", nargs="?", default="all",
+                            choices=["all","allButImage","text","image","concatenate"],
+                            help="Etape à exécuter")
+        args = parser.parse_args()
 
-    if args.step in ("all","allButImage","text"):
-        text_train(X_train, y_train, X_val, y_val)
-    if args.step in ("all","image"):
-        image_train(X_train, y_train, X_val, y_val)
-    if args.step in ("all","allButImage","concatenate"):
-        concatenate_train(MODELS_DIR, X_train, y_train)
+        if args.step in ("all","allButImage","text"):
+            text_train(X_train, y_train, X_val, y_val)
+            # Récupérer les métriques LSTM depuis le système de monitoring
+            training_metrics["lstm_accuracy"] = metrics.get_validation_accuracy("lstm")
+            
+        if args.step in ("all","image"):
+            image_train(X_train, y_train, X_val, y_val)
+            # Récupérer les métriques MobileNetV2 depuis le système de monitoring
+            training_metrics["mobilenetv2_accuracy"] = metrics.get_validation_accuracy("mobilenetv2")
+            
+        if args.step in ("all","allButImage","concatenate"):
+            concatenate_train(MODELS_DIR, X_train, y_train)
+        
+        # Calcul de la durée totale
+        total_duration = time.time() - overall_start_time
+        training_metrics["total_duration"] = total_duration
+        training_metrics["step"] = args.step
+        
+        # Notification de succès
+        logger.info(f"🎉 Training completed successfully in {total_duration:.1f}s")
+        notify_training_complete("completed", training_metrics)
+        
+    except Exception as e:
+        # Notification d'échec
+        logger.error(f"❌ Training failed: {e}")
+        notify_training_complete("failed", error=str(e))
+        raise
 
     
 if __name__ == "__main__":

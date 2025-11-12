@@ -152,7 +152,7 @@ class ImageMobileNetV2Model:
                 "num_classes": 27,
                 "frozen_layers": "all",
                 "trainable_layers": 0,
-                "epochs": 10,
+                "epochs": 5,
                 "batch_size": batch_size,
                 "optimizer": "Adam",
                 "learning_rate": 0.0005,
@@ -275,7 +275,7 @@ class ImageMobileNetV2Model:
 
             history = self.model.fit(
                 train_generator,
-                epochs=10,
+                epochs=5,
                 validation_data=val_generator,
                 callbacks=mobilenet_callbacks,
             )

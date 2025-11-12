@@ -3,13 +3,16 @@
 apiVersion: 1
 
 providers:
-  - name: "Prometheus"
+  # Provider pour les dashboards MLOps
+  - name: 'MLOps Dashboards'
     orgId: 1
-    folder: ""
+    folder: 'MLOPS'
     type: file
     disableDeletion: false
-    editable: true
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
     options:
       path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false
       
       

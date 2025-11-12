@@ -17,7 +17,8 @@ class ModelLoader:
         self._loaded = False
 
     def is_loaded(self) -> bool:
-        return bool(self._loaded and self.tokenizer and self.lstm and self.vgg16)
+        # Au moins le tokenizer doit être chargé
+        return bool(self._loaded and self.tokenizer)
 
     # ---------- chargement ----------
     def _load_tokenizer(self):
@@ -26,8 +27,35 @@ class ModelLoader:
             self.tokenizer = keras.preprocessing.text.tokenizer_from_json(f.read())
 
     def _load_models(self):
-        self.lstm = keras.models.load_model(os.path.join(self.models_dir, "best_lstm_model.h5"))
-        self.vgg16 = keras.models.load_model(os.path.join(self.models_dir, "best_vgg16_model.h5"))
+        try:
+            lstm_path = os.path.join(self.models_dir, "best_lstm_model.h5")
+            if os.path.exists(lstm_path):
+                self.lstm = keras.models.load_model(lstm_path, compile=False)
+                print(f"✅ LSTM model loaded from {lstm_path}")
+            else:
+                print(f"⚠️  LSTM model not found at {lstm_path}")
+                self.lstm = None
+        except Exception as e:
+            print(f"❌ Failed to load LSTM model: {e}")
+            self.lstm = None
+        
+        try:
+            # Essayer avec mobilenetv2 d'abord (nouveau modèle)
+            mobilenet_path = os.path.join(self.models_dir, "best_mobilenetv2_model.h5")
+            vgg16_path = os.path.join(self.models_dir, "best_vgg16_model.h5")
+            
+            if os.path.exists(mobilenet_path):
+                self.vgg16 = keras.models.load_model(mobilenet_path, compile=False)
+                print(f"✅ MobileNetV2 model loaded from {mobilenet_path}")
+            elif os.path.exists(vgg16_path):
+                self.vgg16 = keras.models.load_model(vgg16_path, compile=False)
+                print(f"✅ VGG16 model loaded from {vgg16_path}")
+            else:
+                print(f"⚠️  Image model not found at {mobilenet_path} or {vgg16_path}")
+                self.vgg16 = None
+        except Exception as e:
+            print(f"❌ Failed to load image model: {e}")
+            self.vgg16 = None
 
     def _load_best_weights(self):
         pkl = os.path.join(self.models_dir, "best_weights.pkl")
@@ -71,26 +99,55 @@ class ModelLoader:
         print(self.nomenclature) 
 
     def load_latest_model(self):
+        print("🔄 Loading models...")
         # GPU memory growth si dispo (inoffensif sans GPU)
         try:
             for g in tf.config.list_physical_devices('GPU'):
                 tf.config.experimental.set_memory_growth(g, True)
         except Exception:
             pass
-        self._load_tokenizer()
+        
+        try:
+            self._load_tokenizer()
+        except Exception as e:
+            print(f"❌ Failed to load tokenizer: {e}")
+            raise  # Le tokenizer est obligatoire
+        
+        # Les modèles peuvent échouer, on continue quand même
         self._load_models()
-        self._load_best_weights()
-        self._load_mapper()
-        self._load_nomenclature()
+        
+        try:
+            self._load_best_weights()
+        except Exception as e:
+            print(f"⚠️  Failed to load best_weights, using defaults: {e}")
+            self.best_weights = (0.5, 0.5)
+        
+        try:
+            self._load_mapper()
+        except Exception as e:
+            print(f"⚠️  Failed to load mapper: {e}")
+            self.mapper = {}
+        
+        try:
+            self._load_nomenclature()
+        except Exception as e:
+            print(f"⚠️  Failed to load nomenclature: {e}")
+            self.nomenclature = {}
+        
         self._loaded = True
+        print(f"✅ Model loader initialized (LSTM: {self.lstm is not None}, Image: {self.vgg16 is not None})")
 
     # ---------- prédictions internes ----------
     def _predict_text_proba(self, text: str, maxlen: int = DEFAULT_MAXLEN) -> np.ndarray:
+        if self.lstm is None:
+            raise RuntimeError("LSTM model not loaded. Cannot predict text.")
         seq = self.tokenizer.texts_to_sequences([text])
         padded = pad_sequences(seq, maxlen=maxlen, padding="post", truncating="post")
         return self.lstm.predict(padded, batch_size=64, verbose=0)[0]
 
     def _predict_image_proba(self, img_arr: np.ndarray) -> np.ndarray:
+        if self.vgg16 is None:
+            raise RuntimeError("Image model not loaded. Cannot predict image.")
         # On suppose déjà préprocessé (VGG16 preprocess fait en amont).
         if img_arr.ndim == 2:
             img_arr = np.stack([img_arr]*3, axis=-1)

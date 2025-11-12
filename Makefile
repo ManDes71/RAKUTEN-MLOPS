@@ -63,12 +63,20 @@ preprocess-bg: ## Lancer le preprocess en arrière-plan
 	@echo "$(GREEN)Démarrage du preprocess en arrière-plan...$(NC)"
 	docker-compose -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREPROCESS)
 
-train: ## Lancer l'entraînement (mode interactif)
-	@echo "$(GREEN)Démarrage de l'entraînement...$(NC)"
+train: ## Lancer l'entraînement CPU (mode interactif)
+	@echo "$(GREEN)Vérification de l'infrastructure...$(NC)"
+	@docker-compose ps | grep -q "pushgateway.*Up" || { echo "$(YELLOW)⚠️  Pushgateway non démarré. Lancement de l'infrastructure de monitoring...$(NC)"; $(MAKE) monitoring; sleep 3; }
+	@docker-compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
+	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
+	@echo "$(GREEN)Démarrage de l'entraînement CPU...$(NC)"
 	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
 
-train-bg: ## Lancer l'entraînement en arrière-plan
-	@echo "$(GREEN)Démarrage de l'entraînement en arrière-plan...$(NC)"
+train-bg: ## Lancer l'entraînement CPU en arrière-plan
+	@echo "$(GREEN)Vérification de l'infrastructure...$(NC)"
+	@docker-compose ps | grep -q "pushgateway.*Up" || { echo "$(YELLOW)⚠️  Pushgateway non démarré. Lancement de l'infrastructure de monitoring...$(NC)"; $(MAKE) monitoring; sleep 3; }
+	@docker-compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
+	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
+	@echo "$(GREEN)Démarrage de l'entraînement CPU en arrière-plan...$(NC)"
 	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
 
 predict: ## Lancer la prédiction (mode interactif)
@@ -96,8 +104,25 @@ api-bg: ## Lancer l'API en arrière-plan
 	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_API)
 
 train-gpu: ## Lancer l'entraînement GPU (mode interactif avec logs)
+	@echo "$(GREEN)Vérification de l'infrastructure...$(NC)"
+	@docker-compose ps | grep -q "pushgateway.*Up" || { echo "$(YELLOW)⚠️  Pushgateway non démarré. Lancement de l'infrastructure de monitoring...$(NC)"; $(MAKE) monitoring; sleep 3; }
+	@docker-compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
+	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
 	@echo "$(GREEN)Démarrage de l'entraînement GPU...$(NC)"
 	docker-compose --profile gpu -f $(COMPOSE_FILE) up --build --attach $(SERVICE_TRAIN_GPU)
+
+full-stack: ## Démarrer toute l'infrastructure (monitoring + API)
+	@echo "$(GREEN)🚀 Démarrage de toute l'infrastructure...$(NC)"
+	@$(MAKE) monitoring
+	@echo "$(GREEN)Démarrage de l'API...$(NC)"
+	@docker-compose up -d api
+	@sleep 2
+	@echo "$(GREEN)✓ Infrastructure complète démarrée !$(NC)"
+	@echo "  - API: http://localhost:8000"
+	@echo "  - Grafana: http://localhost:3000 (User: Rakuten, Pass: Ml@ps)"
+	@echo "  - Prometheus: http://localhost:9090"
+	@echo "  - Pushgateway: http://localhost:9091"
+	@echo "  - MLflow: http://localhost:5000"
 
 monitoring: ## Lancer l'infrastructure de monitoring (Prometheus, Grafana, Pushgateway)
 	@echo "$(GREEN)Démarrage de l'infrastructure de monitoring...$(NC)"
@@ -113,6 +138,10 @@ monitoring-stop: ## Arrêter l'infrastructure de monitoring
 	docker-compose stop mlflow prometheus pushgateway grafana node-exporter
 
 train-gpu-bg: ## Lancer l'entraînement GPU en arrière-plan
+	@echo "$(GREEN)Vérification de l'infrastructure...$(NC)"
+	@docker-compose ps | grep -q "pushgateway.*Up" || { echo "$(YELLOW)⚠️  Pushgateway non démarré. Lancement de l'infrastructure de monitoring...$(NC)"; $(MAKE) monitoring; sleep 3; }
+	@docker-compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
+	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
 	@echo "$(GREEN)Démarrage de l'entraînement GPU en arrière-plan...$(NC)"
 	docker-compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN_GPU)
 

@@ -207,7 +207,7 @@ services:
       ARTIFACTS_DIR: /app/artifacts
     ports:
       - "8000:8000"
-    volumes: *shared-volumes 
+    volumes: *shared-volumes
     networks: [rakuten-net]
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
     profiles: ["cpu"]   # lance ce service par défaut 
@@ -260,13 +260,8 @@ services:
       - "3000:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=Rakuten
-      - GF_SECURITY_ADMIN_PASSWORD=Ml@ps  
-   # environment:
-   #   - GF_AUTH_ANONYMOUS_ENABLED=true
-   #   - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
-   #   - GF_SECURITY_ALLOW_EMBEDDING=true
-   #   - GF_SECURITY_COOKIE_SECURE=false
-   #   - GF_SECURITY_COOKIE_SAMESITE=none  
+      - GF_SECURITY_ADMIN_PASSWORD=Ml@ps
+      - GRAFANA_ALERT_EMAIL=${GRAFANA_ALERT_EMAIL:-admin@example.com}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning/:/etc/grafana/provisioning/:ro

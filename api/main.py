@@ -318,6 +318,76 @@ async def get_model_info():
     return await asyncio.to_thread(model_loader.get_model_info)
 
 
+# ==================== TRAINING MONITORING ENDPOINTS ====================
+
+@app.get("/train/status")
+async def get_training_status():
+    """
+    Récupère le statut actuel de l'entraînement
+    
+    Returns:
+        - status: "running", "completed", "failed", "unknown"
+        - timestamp: ISO timestamp de la dernière mise à jour
+        - metrics: métriques d'entraînement si disponibles
+    """
+    status_file = Path(ARTIFACTS_DIR) / "training_status.json"
+    
+    if not status_file.exists():
+        return {
+            "status": "unknown",
+            "message": "Aucun entraînement détecté",
+            "timestamp": None,
+            "metrics": {}
+        }
+    
+    try:
+        data = json.loads(status_file.read_text())
+        return data
+    except Exception as e:
+        logger.error(f"Failed to read training status: {e}")
+        raise HTTPException(status_code=500, detail="Erreur de lecture du statut")
+
+
+@app.post("/webhooks/training-complete")
+async def training_complete_webhook(data: dict):
+    """
+    Webhook appelé par le pipeline d'entraînement à la fin de l'exécution
+    
+    Body:
+        - status: "completed" ou "failed"
+        - timestamp: ISO timestamp
+        - metrics: dictionnaire de métriques (optionnel)
+    """
+    logger.info(f"📢 Training webhook received: status={data.get('status')}")
+    logger.info(f"   Metrics: {data.get('metrics', {})}")
+    
+    # Ici vous pouvez ajouter d'autres actions :
+    # - Envoyer un email
+    # - Notifier d'autres services
+    # - Mettre à jour une base de données
+    # - Déclencher des actions post-training
+    
+    status = data.get("status")
+    metrics_data = data.get("metrics", {})
+    
+    if status == "completed":
+        logger.info("🎉 Training completed successfully!")
+        if "lstm_accuracy" in metrics_data:
+            logger.info(f"   LSTM Accuracy: {metrics_data['lstm_accuracy']:.2%}")
+        if "mobilenetv2_accuracy" in metrics_data:
+            logger.info(f"   MobileNetV2 Accuracy: {metrics_data['mobilenetv2_accuracy']:.2%}")
+        if "total_duration" in metrics_data:
+            logger.info(f"   Total Duration: {metrics_data['total_duration']:.1f}s")
+    elif status == "failed":
+        logger.error("❌ Training failed!")
+        if "error" in data:
+            logger.error(f"   Error: {data['error']}")
+    
+    return {"status": "acknowledged", "message": "Webhook processed successfully"}
+
+
+# ==================== END TRAINING MONITORING ENDPOINTS ====================
+
 
 if __name__ == "__main__":
     uvicorn.run(

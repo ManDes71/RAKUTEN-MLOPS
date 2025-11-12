@@ -11,3 +11,7 @@ __pycache__/
 .venv/
 .git/
 
+# Fichiers Windows Zone.Identifier
+*:Zone.Identifier
+*.Identifier
+

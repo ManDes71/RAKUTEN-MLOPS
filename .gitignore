@@ -120,3 +120,7 @@ nltk_data/
 tmp/
 nohup.out
 mlruns/
+
+# Fichiers Windows Zone.Identifier
+*:Zone.Identifier
+*.Identifier
