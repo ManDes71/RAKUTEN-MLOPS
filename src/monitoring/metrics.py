@@ -103,6 +103,20 @@ class TrainingMetrics:
             registry=self.registry
         )
         
+        # Progression de l'entraînement (0-100%)
+        self.training_progress = Gauge(
+            'ml_training_progress_percent',
+            'Training progress percentage (0-100)',
+            registry=self.registry
+        )
+        
+        # Étape actuelle de l'entraînement
+        self.training_stage = Gauge(
+            'ml_training_stage',
+            'Current training stage (0=idle, 1=loading, 2=lstm, 3=mobilenetv2, 4=concatenate, 5=complete)',
+            registry=self.registry
+        )
+        
         logger.info(f"TrainingMetrics initialized for job: {job_name}")
     
     def record_training_start(self, model_type, train_size, val_size):
@@ -220,6 +234,18 @@ class TrainingMetrics:
         except Exception as e:
             logger.error(f"Error retrieving validation loss for {model_type}: {e}")
             return 0.0
+    
+    def update_progress(self, stage, progress_percent):
+        """
+        Met à jour la progression de l'entraînement
+        
+        Args:
+            stage: Étape actuelle (0=idle, 1=loading, 2=lstm, 3=mobilenetv2, 4=concatenate, 5=complete)
+            progress_percent: Pourcentage de progression (0-100)
+        """
+        self.training_stage.set(stage)
+        self.training_progress.set(progress_percent)
+        logger.info(f"Training progress: stage={stage}, progress={progress_percent}%")
     
     def record_and_push(self, model_type, history, duration, train_size=None, val_size=None):
         """

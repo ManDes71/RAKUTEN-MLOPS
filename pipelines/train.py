@@ -133,74 +133,7 @@ def send_email_notification(status, metrics_data):
     except Exception as e:
         logger.error(f"Failed to send email notification: {e}")
 
-def notify_slack(status, metrics_data):
-    """Envoie une notification Slack (désactivé)"""
-    logger.debug("Slack notifications disabled")
-    return
-    
-    # Emoji selon le statut
-    emoji = "🎉" if status == "completed" else "❌" if status == "failed" else "🚀"
-    
-    # Construction du message
-    fields = []
-    if metrics_data:
-        if "lstm_accuracy" in metrics_data:
-            fields.append({
-                "type": "mrkdwn",
-                "text": f"*LSTM Accuracy:*\n{metrics_data['lstm_accuracy']:.2%}"
-            })
-        if "mobilenetv2_accuracy" in metrics_data:
-            fields.append({
-                "type": "mrkdwn",
-                "text": f"*MobileNetV2 Accuracy:*\n{metrics_data['mobilenetv2_accuracy']:.2%}"
-            })
-        if "total_duration" in metrics_data:
-            duration_min = metrics_data['total_duration'] / 60
-            fields.append({
-                "type": "mrkdwn",
-                "text": f"*Durée totale:*\n{duration_min:.1f} min"
-            })
-        fields.append({
-            "type": "mrkdwn",
-            "text": f"*Status:*\n{emoji} {status.upper()}"
-        })
-    
-    payload = {
-        "text": f"{emoji} Entraînement Rakuten ML",
-        "blocks": [
-            {
-                "type": "header",
-                "text": {
-                    "type": "plain_text",
-                    "text": f"{emoji} Entraînement ML terminé"
-                }
-            },
-            {
-                "type": "section",
-                "fields": fields if fields else [
-                    {"type": "mrkdwn", "text": f"*Status:*\n{status}"}
-                ]
-            },
-            {
-                "type": "context",
-                "elements": [
-                    {
-                        "type": "mrkdwn",
-                        "text": f"Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-                    }
-                ]
-            }
-        ]
-    }
-    
-    try:
-        response = requests.post(SLACK_WEBHOOK_URL, json=payload, timeout=5)
-        if response.status_code == 200:
-            logger.info("✅ Slack notification sent")
-        else:
-            logger.warning(f"Slack notification failed: {response.status_code}")
-    except Exception as e:
-        logger.error(f"Failed to send Slack notification: {e}")
+
 
 def notify_api_webhook(status, metrics_data):
     """Envoie une notification au webhook de l'API"""
@@ -293,7 +226,7 @@ def image_train(X_train, y_train, X_val, y_val):
         metrics.push_metrics()
         raise
 
-def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None):
+def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=None, y_val=None):
     print("Training the concatenate model")
     start_time = time.time()
     
@@ -308,12 +241,29 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None):
         lstm_proba, mobilenet_proba, new_y_train = model_concatenate.predict(X_train, y_train)
         best_weights = model_concatenate.optimize(lstm_proba, mobilenet_proba, new_y_train)
         
+        # Calculer l'accuracy sur les données de validation si disponibles
+        val_accuracy = None
+        if X_val is not None and y_val is not None:
+            lstm_proba_val, mobilenet_proba_val, new_y_val = model_concatenate.predict(X_val, y_val)
+            # Prédiction finale avec les poids optimisés
+            concatenate_proba_val = best_weights[0] * lstm_proba_val + best_weights[1] * mobilenet_proba_val
+            # Convertir les probabilités en prédictions de classe
+            concatenate_predictions = concatenate_proba_val.argmax(axis=1)
+            # Calculer l'accuracy
+            val_accuracy = (concatenate_predictions == new_y_val).mean()
+            print(f"Concatenate model validation accuracy: {val_accuracy:.4f}")
+        
         duration = time.time() - start_time
         
-        # Enregistrer le succès (pas d'historique Keras pour ce modèle)
+        # Enregistrer les métriques
         metrics.training_duration.labels(model_type='concatenate', stage='optimization').set(duration)
         metrics.training_success.labels(model_type='concatenate', stage='optimization').set(1)
         metrics.last_training_timestamp.labels(model_type='concatenate').set(time.time())
+        
+        # Enregistrer l'accuracy si disponible
+        if val_accuracy is not None:
+            metrics.validation_accuracy.labels(model_type='concatenate').set(val_accuracy)
+        
         metrics.push_metrics()
         
         print(f"Finished training concatenate model (duration: {duration:.2f}s)")
@@ -351,7 +301,14 @@ def main():
     notify_training_complete("running", {"message": "Training started"})
     
     try:
+        # Étape 1 : Chargement des données (0-10%)
+        metrics.update_progress(stage=1, progress_percent=0)
+        metrics.push_metrics()
+        
         X_train, y_train, X_val, y_val = load_entries()
+        
+        metrics.update_progress(stage=1, progress_percent=10)
+        metrics.push_metrics()
 
         parser = argparse.ArgumentParser(description="Training pipeline")
         parser.add_argument("step", nargs="?", default="all",
@@ -360,28 +317,59 @@ def main():
         args = parser.parse_args()
 
         if args.step in ("all","allButImage","text"):
+            # Étape 2 : LSTM (10-40%)
+            metrics.update_progress(stage=2, progress_percent=10)
+            metrics.push_metrics()
+            
             text_train(X_train, y_train, X_val, y_val)
             # Récupérer les métriques LSTM depuis le système de monitoring
             training_metrics["lstm_accuracy"] = metrics.get_validation_accuracy("lstm")
             
+            metrics.update_progress(stage=2, progress_percent=40)
+            metrics.push_metrics()
+            
         if args.step in ("all","image"):
+            # Étape 3 : MobileNetV2 (40-70%)
+            metrics.update_progress(stage=3, progress_percent=40)
+            metrics.push_metrics()
+            
             image_train(X_train, y_train, X_val, y_val)
             # Récupérer les métriques MobileNetV2 depuis le système de monitoring
             training_metrics["mobilenetv2_accuracy"] = metrics.get_validation_accuracy("mobilenetv2")
             
+            metrics.update_progress(stage=3, progress_percent=70)
+            metrics.push_metrics()
+            
         if args.step in ("all","allButImage","concatenate"):
-            concatenate_train(MODELS_DIR, X_train, y_train)
+            # Étape 4 : Concatenate (70-95%)
+            metrics.update_progress(stage=4, progress_percent=70)
+            metrics.push_metrics()
+            
+            concatenate_train(MODELS_DIR, X_train, y_train, X_val, y_val)
+            # Récupérer les métriques concatenate depuis le système de monitoring
+            training_metrics["concatenate_accuracy"] = metrics.get_validation_accuracy("concatenate")
+            
+            metrics.update_progress(stage=4, progress_percent=95)
+            metrics.push_metrics()
         
         # Calcul de la durée totale
         total_duration = time.time() - overall_start_time
         training_metrics["total_duration"] = total_duration
         training_metrics["step"] = args.step
         
+        # Étape 5 : Terminé (100%)
+        metrics.update_progress(stage=5, progress_percent=100)
+        metrics.push_metrics()
+        
         # Notification de succès
         logger.info(f"🎉 Training completed successfully in {total_duration:.1f}s")
         notify_training_complete("completed", training_metrics)
         
     except Exception as e:
+        # Réinitialiser la progression en cas d'erreur
+        metrics.update_progress(stage=0, progress_percent=0)
+        metrics.push_metrics()
+        
         # Notification d'échec
         logger.error(f"❌ Training failed: {e}")
         notify_training_complete("failed", error=str(e))
