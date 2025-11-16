@@ -101,6 +101,13 @@ services:
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
       MPLCONFIGDIR: /tmp/matplotlib
+      # Email notifications
+      SMTP_SENDER: ${SMTP_SENDER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_SERVER: ${SMTP_SERVER:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL}
+      API_WEBHOOK_URL: ${API_WEBHOOK_URL:-http://api:8000/webhooks/training-complete}
     volumes: *shared-volumes 
     networks: [rakuten-net]  
     profiles: ["cpu"]   # lance ce service par défaut 
@@ -131,6 +138,13 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
+      # Email notifications
+      SMTP_SENDER: ${SMTP_SENDER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_SERVER: ${SMTP_SERVER:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL}
+      API_WEBHOOK_URL: ${API_WEBHOOK_URL:-http://api:8000/webhooks/training-complete}
     deploy:
       resources:
         reservations:

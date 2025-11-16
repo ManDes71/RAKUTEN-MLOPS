@@ -231,6 +231,10 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
     start_time = time.time()
     
     try:
+        # Marquer le début de l'entraînement concatenate
+        metrics.training_in_progress.labels(model_type='concatenate').set(1)
+        metrics.push_metrics()
+        
         with open(os.path.join(file_path, "tokenizer_config.json"), "r", encoding="utf-8") as json_file:
             tokenizer_config = json_file.read()
         tokenizer = tf.keras.preprocessing.text.tokenizer_from_json(tokenizer_config)
@@ -264,11 +268,14 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
         if val_accuracy is not None:
             metrics.validation_accuracy.labels(model_type='concatenate').set(val_accuracy)
         
+        # Marquer la fin de l'entraînement concatenate
+        metrics.training_in_progress.labels(model_type='concatenate').set(0)
         metrics.push_metrics()
         
         print(f"Finished training concatenate model (duration: {duration:.2f}s)")
     except Exception as e:
         logger.error(f"Concatenate training failed: {e}")
+        metrics.training_in_progress.labels(model_type='concatenate').set(0)
         metrics.record_training_failure('concatenate', 'optimization')
         metrics.push_metrics()
         raise
@@ -296,6 +303,12 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
 def main():
     overall_start_time = time.time()
     training_metrics = {}
+    
+    # Initialiser toutes les métriques training_in_progress à 0 pour qu'elles soient visibles dans Grafana
+    metrics.training_in_progress.labels(model_type='lstm').set(0)
+    metrics.training_in_progress.labels(model_type='mobilenetv2').set(0)
+    metrics.training_in_progress.labels(model_type='concatenate').set(0)
+    metrics.push_metrics()
     
     # Notification de démarrage
     notify_training_complete("running", {"message": "Training started"})
