@@ -272,8 +272,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_USER=Rakuten
-      - GF_SECURITY_ADMIN_PASSWORD=Ml@ps
+      - GF_SECURITY_ADMIN_USER=${GF_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_ADMIN_PASSWORD:-admin}
       - GRAFANA_ALERT_EMAIL=${GRAFANA_ALERT_EMAIL:-admin@example.com}
     volumes:
       - grafana_data:/var/lib/grafana
