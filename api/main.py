@@ -19,11 +19,20 @@ import asyncio
 from pathlib import Path
 import tensorflow as tf
 from tensorflow.keras.applications.vgg16 import preprocess_input
+from datetime import datetime
 
 # Import des modules de votre pipeline
 from src.models.model_loader import ModelLoader
 
 from src.features.build_features import TextPreprocessor, ImagePreprocessor
+
+# Redis
+try:
+    import redis
+    REDIS_AVAILABLE = True
+except ImportError:
+    REDIS_AVAILABLE = False
+    redis = None
 
 
 """
@@ -49,6 +58,11 @@ MODELS_DIR = os.getenv("MODELS_DIR", "models")
 ARTIFACTS_DIR = os.getenv("ARTIFACTS_DIR", "artifacts")
 API_HOST = os.getenv("API_HOST", "0.0.0.0")
 API_PORT = int(os.getenv("API_PORT", "8000"))
+REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+
+# Redis client global
+redis_client = None
 
 app = FastAPI(
     title="E-Commerce Classification API",
@@ -125,7 +139,7 @@ class HealthResponse(BaseModel):
 @app.on_event("startup")
 async def startup_event():
     """Chargement des modèles au démarrage de l'API"""
-    global model_loader, text_preprocessor, image_preprocessor
+    global model_loader, text_preprocessor, image_preprocessor, redis_client
      
     try:
         logger.info("Chargement des modèles...")
@@ -142,13 +156,36 @@ async def startup_event():
         
         logger.info("Modèles chargés avec succès")
         
+        # Connexion à Redis (optionnelle)
+        if REDIS_AVAILABLE:
+            try:
+                redis_client = redis.Redis(
+                    host=REDIS_HOST,
+                    port=REDIS_PORT,
+                    decode_responses=True,
+                    socket_connect_timeout=5
+                )
+                redis_client.ping()
+                logger.info(f"✓ Redis connecté ({REDIS_HOST}:{REDIS_PORT})")
+            except Exception as e:
+                logger.warning(f"⚠️  Redis non disponible: {e}")
+                redis_client = None
+        else:
+            logger.warning("⚠️  Module redis non installé, fonctionnalité de queue désactivée")
+        
     except Exception as e:
         logger.error(f"Erreur lors du chargement des modèles: {str(e)}")
         raise
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    # si tu dois fermer des pools/handlers, fais-le ici
+    # Fermeture de Redis
+    if redis_client:
+        try:
+            redis_client.close()
+            logger.info("Redis connection closed")
+        except Exception as e:
+            logger.error(f"Error closing Redis: {e}")
     logger.info("Shutdown: libération des ressources.")      
 
 @app.get("/health", response_model=HealthResponse)
@@ -318,7 +355,108 @@ async def get_model_info():
     return await asyncio.to_thread(model_loader.get_model_info)
 
 
-# ==================== TRAINING MONITORING ENDPOINTS ====================
+# ==================== TRAINING MANAGEMENT ENDPOINTS ====================
+
+class TrainingRequest(BaseModel):
+    args: Optional[str] = "all"  # all, text, image, concatenate, allButImage
+    priority: Optional[int] = 0
+
+@app.post("/train/start")
+async def start_training(request: TrainingRequest = None):
+    """
+    Démarre un entraînement en l'ajoutant à la queue Redis
+    
+    Body (optionnel):
+        - args: "all", "text", "image", "concatenate", "allButImage" (défaut: "all")
+        - priority: niveau de priorité (défaut: 0, plus élevé = plus prioritaire)
+    
+    Returns:
+        - status: "queued" ou "already_running" ou "error"
+        - position: position dans la queue
+        - message: message descriptif
+    """
+    if not redis_client:
+        raise HTTPException(
+            status_code=503, 
+            detail="Redis non disponible. Utilisez 'make train-gpu' directement."
+        )
+    
+    try:
+        # Vérifier si un entraînement est déjà en cours
+        status = await get_training_status()
+        if status.get("status") == "running":
+            return {
+                "status": "already_running",
+                "message": "Un entraînement est déjà en cours",
+                "current_training": status
+            }
+        
+        # Préparer le job
+        if request is None:
+            request = TrainingRequest()
+        
+        job_data = {
+            "timestamp": datetime.now().isoformat(),
+            "args": request.args,
+            "priority": request.priority,
+            "requested_by": "api"
+        }
+        
+        # Ajouter à la queue Redis
+        queue_key = "training_queue"
+        redis_client.lpush(queue_key, json.dumps(job_data))
+        
+        # Récupérer la position dans la queue
+        queue_length = redis_client.llen(queue_key)
+        
+        logger.info(f"🚀 Training job queued: args={request.args}, priority={request.priority}")
+        
+        return {
+            "status": "queued",
+            "message": f"Entraînement ajouté à la queue (position {queue_length})",
+            "job": job_data,
+            "queue_position": queue_length,
+            "queue_length": queue_length
+        }
+        
+    except Exception as e:
+        logger.error(f"Failed to queue training job: {e}")
+        raise HTTPException(status_code=500, detail=f"Erreur lors de l'ajout à la queue: {str(e)}")
+
+
+@app.get("/train/queue")
+async def get_training_queue():
+    """
+    Récupère l'état de la queue d'entraînement
+    
+    Returns:
+        - queue_length: nombre de jobs en attente
+        - jobs: liste des jobs dans la queue
+    """
+    if not redis_client:
+        raise HTTPException(
+            status_code=503,
+            detail="Redis non disponible"
+        )
+    
+    try:
+        queue_key = "training_queue"
+        queue_length = redis_client.llen(queue_key)
+        
+        # Récupérer tous les jobs (max 100)
+        jobs_raw = redis_client.lrange(queue_key, 0, 99)
+        jobs = [json.loads(job) for job in jobs_raw]
+        
+        return {
+            "queue_length": queue_length,
+            "jobs": jobs,
+            "redis_connected": True
+        }
+        
+    except Exception as e:
+        logger.error(f"Failed to get queue status: {e}")
+        raise HTTPException(status_code=500, detail=f"Erreur de lecture de la queue: {str(e)}")
+
 
 @app.get("/train/status")
 async def get_training_status():

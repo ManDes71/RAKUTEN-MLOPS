@@ -71,7 +71,8 @@ make api           # Lancer l'API
 # - MLflow: http://localhost:5000
 # - Grafana: http://localhost:3000 (User: Rakuten, Pass: Ml@ps)
 ```
-
+surveiller l'entrainement :
+docker logs ml-train-gpu --tail 50
 ---
 
 ## 📊 Monitoring avec Grafana
@@ -622,5 +623,7 @@ make prune                   # Nettoyage des ressources Docker
 ```
 
 ---
+
+docker compose restart node-exporter && sleep 5
 
 

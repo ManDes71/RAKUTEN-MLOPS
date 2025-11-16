@@ -30,3 +30,6 @@ structlog==23.2.0
 # Security
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
+
+# Queue management
+redis==5.0.1
