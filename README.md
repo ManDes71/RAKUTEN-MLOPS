@@ -45,6 +45,7 @@ Ce projet implémente un pipeline MLOps complet pour classifier des produits e-c
 | **Redis** | File d'attente training | 6379 | [Doc](#api-training-queue-avec-redis) |
 | **Preprocessing** | Pipeline ETL | - | [Doc](#preprocessing) |
 | **Training** | Entraînement CPU/GPU | - | [Doc](#entraînement) |
+| **Prediction** | Inférence batch test | - | [Doc](#predictions) |
 
 ---
 
@@ -73,6 +74,18 @@ make api
 # - API Swagger: http://localhost:8000/docs
 # - MLflow: http://localhost:5000
 # - Grafana: http://localhost:3000 (admin/admin par défaut)
+
+```bash
+# 7. Monitoring complet
+make monitoring              # Démarrer Prometheus + Grafana + Pushgateway
+
+# 8. Accéder aux interfaces de monitoring
+# - API Swagger: http://localhost:8000/docs
+# - MLflow: http://localhost:5000
+# - Grafana: http://localhost:3000 (admin/admin par défaut)
+# - Prometheus: http://localhost:9090
+```
+
 ```
 
 ### 📊 Surveiller l'entraînement en temps réel
@@ -127,57 +140,6 @@ open http://localhost:3000  # → "ML Training" dashboard
    └─────────────────────────────────────────┘
 ```
 
-### 🔄 Flux de données
-
-1. **Preprocessing** : `data/raw` → `data/preprocessed` → `artifacts/*.pkl`
-2. **Training** : Artifacts → Modèles (LSTM, MobileNetV2, Concatenate) → `models/`
-3. **Tracking** : Métriques → Pushgateway → Prometheus → Grafana
-4. **Inférence** : API → Modèles → Prédictions JSON
-
----
-
-## 📦 Installation
-
-### Prérequis
-
-- **Docker** ≥ 24.0
-- **Docker Compose** ≥ 2.20
-- **GPU NVIDIA** (optionnel, pour `make train-gpu`)
-- **NVIDIA Container Toolkit** (si GPU)
-- **Git** pour cloner le repo
-- **Make** pour utiliser le Makefile
-
-### Configuration GPU (optionnel)
-
-```bash
-# Installer NVIDIA Container Toolkit
-distribution=$(. /etc/os-release;echo $ID$VERSION_ID)
-curl -s -L https://nvidia.github.io/nvidia-docker/gpgkey | sudo apt-key add -
-curl -s -L https://nvidia.github.io/nvidia-docker/$distribution/nvidia-docker.list | \
-  sudo tee /etc/apt/sources.list.d/nvidia-docker.list
-
-sudo apt-get update
-sudo apt-get install -y nvidia-container-toolkit
-sudo systemctl restart docker
-
-# Vérifier
-docker run --rm --gpus all nvidia/cuda:11.8.0-base-ubuntu22.04 nvidia-smi
-```
-
-### Téléchargement des données
-
-```bash
-# 1. CSV (automatique via preprocessing)
-make preprocess
-
-# 2. Images (MANUEL - requis)
-# Télécharger depuis : https://challengedata.ens.fr/participants/challenges/35/
-# Alternative Kaggle : https://www.kaggle.com/datasets/parth70142/rakuten
-
-# Placer dans :
-# - data/raw/image_train/  (images d'entraînement)
-# - data/raw/image_test/   (images de test)
-```
 
 ---
 
@@ -428,99 +390,6 @@ Accédez à **http://localhost:8000/docs** pour une interface interactive.
 
 ---
 
-## 🛠️ Troubleshooting
-
-### ❌ Erreur : "Name or service not known"
-
-**Symptôme :**
-```
-Failed to push metrics to Pushgateway
-Failed to resolve 'api'
-```
-
-**Cause :** Services Pushgateway et API non démarrés.
-
-**Solution :**
-```bash
-# Option 1 (automatique - RECOMMANDÉ)
-make train-gpu              # Vérifie et démarre tout
-
-# Option 2 (manuel)
-make full-stack             # Démarre infrastructure
-sleep 5
-make train-gpu
-```
-
-### ❌ Container exited with code 1
-
-**Causes possibles :**
-
-1. **Infrastructure non démarrée**
-```bash
-# Vérifier
-docker-compose ps | grep -E "(pushgateway|api)"
-
-# Solution
-make full-stack
-```
-
-2. **Permissions incorrectes**
-```bash
-sudo chown -R $(id -u):$(id -g) mlruns models artifacts logs data
-```
-
-3. **Données manquantes**
-```bash
-# Vérifier images
-ls data/raw/image_train/ | wc -l     # Doit afficher > 0
-ls data/raw/image_test/ | wc -l      # Doit afficher > 0
-```
-
-### ❌ GPU non détecté
-
-```bash
-# Vérifier NVIDIA
-nvidia-smi
-
-# Vérifier Docker GPU
-docker run --rm --gpus all nvidia/cuda:11.8.0-base-ubuntu22.04 nvidia-smi
-
-# Si erreur : Installer nvidia-container-toolkit
-sudo apt-get install -y nvidia-container-toolkit
-sudo systemctl restart docker
-```
-
-### ❌ Grafana - Dashboard vide
-
-```bash
-# Redémarrer Grafana
-docker-compose restart grafana
-
-# Vérifier Prometheus
-curl http://localhost:9091/metrics | grep ml_training
-
-# Forcer actualisation dashboard
-# Grafana → ML Training → Settings → Refresh Dashboard
-```
-
-### ❌ Emails non reçus
-
-```bash
-# Vérifier configuration
-cat .env | grep SMTP
-
-# Tester connexion SMTP
-docker logs ml-train-gpu | grep -i email
-
-# Gmail : Vérifier mot de passe d'application
-# → https://myaccount.google.com/apppasswords
-```
-
-### 📖 Guide complet
-
-Voir [TROUBLESHOOTING.md](TROUBLESHOOTING.md) pour plus de solutions.
-
----
 
 ## 📁 Structure du projet
 
@@ -602,149 +471,6 @@ JUIL25-CMLOPS-RAKUTEN/
     └── TROUBLESHOOTING.md           # Guide dépannage
 ```
 
----
-
-## ▶️ Exécution : docker-preprocessing
-
-L’ENTRYPOINT accepte : `all | import | copy | features | 2 | 3`.
-
-### Variables d’environnement (avec valeurs par défaut dans l’image)
-
-* `RAW_DIR="data/raw"`
-* `PREPROC_DIR="data/preprocessed"`
-* `ARTIFACTS_DIR="artifacts"`
-* `BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/"`
-* (optionnels) `ASSUME_YES=1` *(évite les input())*, `SKIP_IMAGES=1` *(ne tente pas de lister/télécharger `image_train/` depuis S3)*
-
-
-
-
----
-
-### Étape 1 — **import** (S3 → `data/raw`)
-
-**But :** télécharger les **CSV** bruts (et créer la structure d’images) dans `RAW_DIR` .
-
-* **Entrées :**
-
-  * `BUCKET_URL` (par défaut : S3 public du projet)
-  * `RAW_DIR` (par défaut `data/raw`)
-
-* **Sorties :**
-
-  * `RAW_DIR/X_train_update.csv`
-  * `RAW_DIR/X_test_update.csv`
-  * `RAW_DIR/Y_train_CVw08PX.csv`
-  * `RAW_DIR/image_train/` et `RAW_DIR/image_test/` (dossiers créés ; **images non téléchargées** si `SKIP_IMAGES=1`, recommandé car gérées par DVC)
-
-* **Comportement :**
-
-  
-  * Utilise `BUCKET_URL` pour les CSV ; pour les images, on déconseille le téléchargement direct (privilégier DVC).
-
-**Commandes :**
-
-```bash
-# Étape 1 seule
-docker run --rm -u $(id -u):$(id -g) \
-  -v "$PWD/data:/app/data" \
-  -e ASSUME_YES=1 \         # évite les inputs des programmes
-  -e SKIP_IMAGES=1 \        # évite de tenter lister/télécharger les images
-  -e RAW_DIR="data/raw" \
-  -e BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/" \
-  docker-preprocessing import
-```
-
-> 💡Pour ne pas (re)télécharger et travailler sur les données locales/DVC, **ne pas lancer** avec le paramêtre **`import`**  mais plutôt enchaîner directement avec **`copy`** puis **`features`**. Pour tester sans toucher `data/raw` (suivi par DVC), on peut utiliser un autre dossier : `-e RAW_DIR="data/raw2"` avec `import` ou `copy`.
-
----
-
-
-
-### Étape 2 — **copy** (`data/raw` → `data/preprocessed`)
-
-```bash
-rm -rf data/preprocessed
-docker run --rm -u $(id -u):$(id -g) \
-  -v "$PWD/data:/app/data" \
-  -v "$PWD/artifacts:/app/artifacts" \
-  -v "$PWD/models:/app/models" \
-  -e ASSUME_YES=1 -e SKIP_IMAGES=1 \
-  -e RAW_DIR="data/raw" -e PREPROC_DIR="data/preprocessed" \
-  -e ARTIFACTS_DIR="artifacts" \
-  docker-preprocessing copy
-```
-
-### Étape 3 — **features** → `artifacts/*.pkl`
-
-```bash
-docker run --rm -u $(id -u):$(id -g) \
-  -v "$PWD/data:/app/data" \
-  -v "$PWD/artifacts:/app/artifacts" \
-  -v "$PWD/models:/app/models" \
-  -e ASSUME_YES=1 -e SKIP_IMAGES=1 \
-  -e RAW_DIR="data/raw" -e PREPROC_DIR="data/preprocessed" \
-  -e ARTIFACTS_DIR="artifacts" \
-  docker-preprocessing features
-```
-
-### Tout faire — **all** (import → copy → features)
-
-```bash
-docker run --rm -u $(id -u):$(id -g) \
-  -v "$PWD/data:/app/data" \
-  -v "$PWD/artifacts:/app/artifacts" \
-  -v "$PWD/models:/app/models" \
-  -e ASSUME_YES=1 -e SKIP_IMAGES=1 \
-  docker-preprocessing
-```
-
----
-
-## 📖 Documentation avancée
-
-| Document | Description |
-|----------|-------------|
-| [TRAINING_WORKER.md](TRAINING_WORKER.md) | File d'attente Redis pour training via API |
-| [EMAIL_SETUP.md](EMAIL_SETUP.md) | Configuration complète notifications email (Gmail, Outlook, etc.) |
-| [NOTIFICATIONS.md](NOTIFICATIONS.md) | Système complet de notifications (Fichier, Email, Slack, Grafana) |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Guide de dépannage des erreurs courantes |
-| [QUICK_START_EMAIL.md](QUICK_START_EMAIL.md) | Configuration email en 2 minutes |
-
----
-
-## 🤝 Contributeurs & Support
-
-**Projet développé par** : DataScientest - Promo JUIL25-CMLOPS
-
-**Dépôt GitHub** : [DataScientest-Studio/JUIL25-CMLOPS-RAKUTEN](https://github.com/DataScientest-Studio/JUIL25-CMLOPS-RAKUTEN)
-
-**Sources de données** :
-- Challenge principal : [Challengedata ENS](https://challengedata.ens.fr/participants/challenges/35/)
-- Alternative Kaggle : [Rakuten Dataset](https://www.kaggle.com/datasets/parth70142/rakuten)
-
-**Pour signaler un bug ou demander une fonctionnalité** : Ouvrir une [Issue GitHub](https://github.com/DataScientest-Studio/JUIL25-CMLOPS-RAKUTEN/issues)
-
----
-
-## 📜 License
-
-Ce projet est sous licence MIT. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
-
----
-
-## 🎓 Ressources et références
-
-- [MLflow Documentation](https://mlflow.org/docs/latest/index.html)
-- [TensorFlow Keras Guide](https://www.tensorflow.org/guide/keras)
-- [Prometheus Documentation](https://prometheus.io/docs/)
-- [Grafana Documentation](https://grafana.com/docs/)
-- [Docker Compose Reference](https://docs.docker.com/compose/)
-- [Redis Documentation](https://redis.io/docs/)
-
----
-
-**Made with ❤️ by DataScientest Team - JUIL25-CMLOPS-RAKUTEN**
 
 ## 🐳 Utilisation directe avec Docker Compose
 
@@ -817,38 +543,6 @@ docker-compose ps
 
 ---
 
-## 🔧 Résolution de problèmes
-
-### Problème de permissions sur mlruns
-Si vous rencontrez une erreur `PermissionError` avec le dossier `mlruns` :
-```bash
-sudo chown -R $(id -u):$(id -g) mlruns
-```
-
-### Problème de permissions générales
-```bash
-sudo chown -R $(id -u):$(id -g) mlruns models artifacts logs data
-```
-
-### Reconstruire une image spécifique
-```bash
-# Avec Makefile
-make build-train-gpu
-
-# Avec docker-compose
-docker-compose --profile gpu build traingpu
-```
-
-### Nettoyer complètement Docker
-```bash
-# Avec Makefile
-make clean
-make prune
-
-# Manuellement
-docker-compose down -v --rmi local
-docker system prune -f
-```
 
 ---
 
@@ -900,67 +594,6 @@ image_1005548636_product_*.jpg
 ---
 
 
-## 📝 Architecture des services Docker
-
-### Services et Profiles
-
-| Service | Profile | Description | Port |
-|---------|---------|-------------|------|
-| `mlflow` | - (toujours actif) | Serveur de tracking MLflow | 5000 |
-| `preprocess` | - (toujours actif) | Preprocessing des données | - |
-| `test` | - (toujours actif) | Tests unitaires | - |
-| `train` | `cpu` | Entraînement CPU (LSTM + VGG16) | - |
-| `traingpu` | `gpu` | Entraînement GPU (LSTM + VGG16) | - |
-| `predict` | `cpu` | Prédictions sur données de test | - |
-| `api` | `cpu` | API FastAPI d'inférence | 8000 |
-
-### Dépendances entre services
-
-```
-mlflow (démarrage)
-  ↓
-preprocess (se termine)
-  ↓
-train / traingpu (se termine)
-  ↓
-predict (se termine)
-  ↓
-test
-```
-
----
-
-## 🛠️ Configuration avancée
-
-### Variables d'environnement
-
-Les variables suivantes peuvent être configurées dans un fichier `.env` :
-
-```bash
-# Environnement
-ENV=dev
-LOG_LEVEL=INFO
-
-# MLflow
-MLFLOWTRACKING_URI=http://mlflow:5000
-MLFLOW_EXPERIMENT_NAME=rakuten_classification
-
-# GPU (pour le service traingpu)
-NVIDIA_VISIBLE_DEVICES=all
-
-# User/Group IDs (pour les permissions)
-UID=1000
-GID=1000
-```
-
-### Volumes partagés
-
-Tous les services partagent les volumes suivants :
-- `./data` → `/app/data` (données brutes et preprocessed)
-- `./artifacts` → `/app/artifacts` (features extraites)
-- `./models` → `/app/models` (modèles entraînés)
-- `./logs` → `/app/logs` (logs TensorBoard)
-- `./mlruns` → `/app/mlruns` (artifacts MLflow)
 
 ---
 
