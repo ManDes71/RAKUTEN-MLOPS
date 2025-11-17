@@ -30,7 +30,7 @@ class TextLSTMModel:
 
     def preprocess_and_fit(self, X_train, y_train, X_val, y_val):
 
-        with mlflow.start_run(run_name="lstm_training"):
+        with mlflow.start_run(run_name="lstm_training", log_system_metrics=True):
             # Logger les hyperparamètres
             mlflow.log_params({
                 "max_words": self.max_words,
@@ -145,7 +145,7 @@ class ImageMobileNetV2Model:
         batch_size = 32
         num_classes = 27
 
-        with mlflow.start_run(run_name="mobilenetv2_training"):
+        with mlflow.start_run(run_name="mobilenetv2_training", log_system_metrics=True):
             mlflow.log_params({
                 "base_model": "MobileNetV2",
                 "input_shape": (224, 224, 3),
@@ -328,7 +328,7 @@ class concatenate:
         self, X_train, y_train, new_samples_per_class=50, max_sequence_length=10
     ):
         
-        with mlflow.start_run(run_name="ensemble_prediction"):
+        with mlflow.start_run(run_name="ensemble_prediction", log_system_metrics=True):
             # Logger les hyperparamètres
             mlflow.log_params({
                 "new_samples_per_class": new_samples_per_class,
@@ -404,7 +404,7 @@ class concatenate:
 
     def optimize(self, lstm_proba, vgg16_proba, y_train):
 
-        with mlflow.start_run(run_name="ensemble_optimization", nested=True):
+        with mlflow.start_run(run_name="ensemble_optimization", nested=True, log_system_metrics=True):
             # Logger les hyperparamètres d'optimisation
             mlflow.log_params({
                 "optimization_method": "grid_search",
