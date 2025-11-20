@@ -5,4 +5,4 @@
 ['remote "remote_gdrive"']
     url = gdrive://1vuU1wW6zZTUSKk9OvSCYnq4AAmFTHJL_
 ['remote "s3remote"']
-    url = s3://mlops-dvc-store
+    url = s3://mlops-dvc-s3store
