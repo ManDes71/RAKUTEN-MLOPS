@@ -169,7 +169,7 @@ class ImageMobileNetV2Model:
 
             # Créer un générateur d'images pour le set d'entraînement avec augmentation de données
             train_datagen = ImageDataGenerator(
-                preprocessing_function=preprocess_input,  # Prétraitement VGG16
+                preprocessing_function=preprocess_input,  # Prétraitement MobileNetV2
                 rotation_range=20,          # Rotation aléatoire jusqu'à 20°
                 width_shift_range=0.2,      # Décalage horizontal de 20%
                 height_shift_range=0.2,     # Décalage vertical de 20%
@@ -182,7 +182,7 @@ class ImageMobileNetV2Model:
                 dataframe=df_train,
                 x_col="image_path",
                 y_col="prdtypecode",
-                target_size=(224, 224),  # Adapter à la taille d'entrée de VGG16
+                target_size=(224, 224),  # Adapter à la taille d'entrée de MobileNetV2
                 batch_size=batch_size,
                 class_mode="categorical",  # Utilisez 'categorical' pour les entiers encodés en one-hot
                 shuffle=True,
@@ -313,10 +313,10 @@ class ImageMobileNetV2Model:
 
 
 class concatenate:
-    def __init__(self, tokenizer, lstm, vgg16):
+    def __init__(self, tokenizer, lstm, mobilenetv2):
         self.tokenizer = tokenizer
         self.lstm = lstm
-        self.vgg16 = vgg16
+        self.mobilenetv2 = mobilenetv2
 
     def preprocess_image(self, image_path, target_size):
         img = load_img(image_path, target_size=target_size)
@@ -366,7 +366,7 @@ class concatenate:
             # Charger les modèles préalablement sauvegardés
             tokenizer = self.tokenizer
             lstm_model = self.lstm
-            vgg16_model = self.vgg16
+            mobilenetv2_model = self.mobilenetv2
 
             train_sequences = tokenizer.texts_to_sequences(new_X_train["description"])
             train_padded_sequences = pad_sequences(
@@ -378,7 +378,7 @@ class concatenate:
                 224,
                 224,
                 3,
-            )  # Taille cible pour le modèle VGG16, ajustez selon vos besoins
+            )  # Taille cible pour le modèle MobileNetV2
 
             images_train = new_X_train["image_path"].apply(
                 lambda x: self.preprocess_image(x, target_size)
@@ -388,21 +388,21 @@ class concatenate:
 
             lstm_proba = lstm_model.predict([train_padded_sequences])
 
-            vgg16_proba = vgg16_model.predict([images_train])
+            mobilenetv2_proba = mobilenetv2_model.predict([images_train])
 
             # Logger des métriques sur les prédictions
             try:
                 mlflow.log_metrics({
                     "lstm_prediction_samples": len(lstm_proba),
-                    "mobilenetv2_prediction_samples": len(vgg16_proba),
+                    "mobilenetv2_prediction_samples": len(mobilenetv2_proba),
                     "total_samples_processed": len(new_X_train)
                 })
             except Exception:
                 pass
 
-            return lstm_proba, vgg16_proba, new_y_train
+            return lstm_proba, mobilenetv2_proba, new_y_train
 
-    def optimize(self, lstm_proba, vgg16_proba, y_train):
+    def optimize(self, lstm_proba, mobilenetv2_proba, y_train):
 
         with mlflow.start_run(run_name="ensemble_optimization", nested=True, log_system_metrics=True):
             # Logger les hyperparamètres d'optimisation
@@ -417,31 +417,31 @@ class concatenate:
             best_accuracy = 0.0
 
             for lstm_weight in np.linspace(0, 1, 101):  # Essayer différents poids pour LSTM
-                vgg16_weight = 1.0 - lstm_weight  # Le poids total doit être égal à 1
+                mobilenetv2_weight = 1.0 - lstm_weight  # Le poids total doit être égal à 1
 
                 combined_predictions = (lstm_weight * lstm_proba) + (
-                    vgg16_weight * vgg16_proba
+                    mobilenetv2_weight * mobilenetv2_proba
                 )
                 final_predictions = np.argmax(combined_predictions, axis=1)
                 accuracy = accuracy_score(y_train, final_predictions)
 
                 if accuracy > best_accuracy:
                     best_accuracy = accuracy
-                    best_weights = (lstm_weight, vgg16_weight)
+                    best_weights = (lstm_weight, mobilenetv2_weight)
 
                  # Logger les résultats d'optimisation
             try:
                 mlflow.log_metrics({
                     "best_ensemble_accuracy": best_accuracy,
                     "optimal_lstm_weight": best_weights[0] if best_weights else 0.0,
-                    "optimal_vgg16_weight": best_weights[1] if best_weights else 0.0
+                    "optimal_mobilenetv2_weight": best_weights[1] if best_weights else 0.0
                 })
                 
                 # Logger les poids optimaux comme artifact
                 if best_weights:
                     weights_dict = {
                         "lstm_weight": float(best_weights[0]),
-                        "vgg16_weight": float(best_weights[1]),
+                        "mobilenetv2_weight": float(best_weights[1]),
                         "accuracy": float(best_accuracy)
                     }
                     mlflow.log_dict(weights_dict, "optimal_ensemble_weights.json")
