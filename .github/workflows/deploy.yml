@@ -2,7 +2,7 @@ name: pipeline-deploy-ec2-ssm
 
 on:
   push:
-    branches: [ dbd-cicd-1-1 ]
+    branches: [ main ]
 
 jobs:
   deploy:
