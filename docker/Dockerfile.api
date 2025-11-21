@@ -9,9 +9,15 @@ ENV PIP_NO_CACHE_DIR=1 \
     PYTHONPATH=/app:/app/src \
     NLTK_DATA=/usr/local/share/nltk_data
 
-# Dépendances système minimales + outils pour API
+# Dépendances système minimales + outils pour API + Docker CLI
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git wget ca-certificates unzip curl && \
+    git wget ca-certificates unzip curl \
+    apt-transport-https gnupg lsb-release && \
+    # Installation de Docker CLI
+    curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg && \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/debian $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null && \
+    apt-get update && \
+    apt-get install -y docker-ce-cli docker-compose-plugin && \
     rm -rf /var/lib/apt/lists/*
 
 # Installation des dépendances pour l'API
@@ -30,7 +36,11 @@ COPY api ./api
 
 
 # Créer un utilisateur non-root pour la sécurité
-RUN useradd -m -u 1000 apiuser && chown -R apiuser:apiuser /app
+# Ajouter l'utilisateur au groupe docker pour accès au socket (GID de l'hôte)
+RUN useradd -m -u 1000 apiuser && \
+    groupadd -g 1001 docker || true && \
+    usermod -aG docker apiuser && \
+    chown -R apiuser:apiuser /app
 USER apiuser
 
 # Port d'exposition

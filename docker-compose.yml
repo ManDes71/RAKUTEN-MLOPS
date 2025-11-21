@@ -6,7 +6,7 @@ x-shared-volumes: &shared-volumes
   - ./logs:/app/logs
   - ./api:/app/api
   - ./mlruns:/app/mlruns
-  - ./mlflow.db:/app/mlflow.db  
+  - ./mlflow.db:/app/mlflow.db
 
 x-default-env: &default-env
   ENV: ${ENV:-dev}
@@ -20,6 +20,19 @@ networks:
     driver: bridge
 
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks: [rakuten-net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   mlflow:
     image: python:3.10-slim
     container_name: mlflow
@@ -88,6 +101,13 @@ services:
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
       MPLCONFIGDIR: /tmp/matplotlib
+      # Email notifications
+      SMTP_SENDER: ${SMTP_SENDER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_SERVER: ${SMTP_SERVER:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL}
+      API_WEBHOOK_URL: ${API_WEBHOOK_URL:-http://api:8000/webhooks/training-complete}
     volumes: *shared-volumes 
     networks: [rakuten-net]  
     profiles: ["cpu"]   # lance ce service par défaut 
@@ -118,6 +138,13 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
+      # Email notifications
+      SMTP_SENDER: ${SMTP_SENDER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_SERVER: ${SMTP_SERVER:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL}
+      API_WEBHOOK_URL: ${API_WEBHOOK_URL:-http://api:8000/webhooks/training-complete}
     deploy:
       resources:
         reservations:
@@ -207,9 +234,87 @@ services:
       ARTIFACTS_DIR: /app/artifacts
     ports:
       - "8000:8000"
-    volumes: *shared-volumes 
+    volumes: *shared-volumes
     networks: [rakuten-net]
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
     profiles: ["cpu"]   # lance ce service par défaut 
     stdin_open: true
     tty: true
+
+  prometheus:
+    image: prom/prometheus:v3.7.2
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/:/etc/prometheus/:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks: [rakuten-net]
+    healthcheck:
+      test: ["CMD-SHELL", "(curl -fsS http://localhost:9090/-/ready 2>/dev/null || wget -q --spider http://localhost:9090/-/ready 2>/dev/null) || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3   
+    restart: unless-stopped
+   
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.10.2
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.rootfs=/rootfs'
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.ignored-mount-points=^/(sys|proc|dev|host|etc|rootfs/var/lib/docker/containers|rootfs/var/lib/docker/overlay2|rootfs/run/docker/netns|rootfs/var/lib/docker/aufs)($|/)'
+    networks: [rakuten-net]
+    ports:
+      - "9100:9100"
+    restart: always  
+
+  grafana:
+    image: grafana/grafana:12.2
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GF_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_ADMIN_PASSWORD:-admin}
+      - GRAFANA_ALERT_EMAIL=${GRAFANA_ALERT_EMAIL:-admin@example.com}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning/:/etc/grafana/provisioning/:ro
+    networks: [rakuten-net]
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+  pushgateway:
+    image: prom/pushgateway:v1.11.1
+    container_name: pushgateway
+    networks: [rakuten-net] 
+    ports:
+      - "9091:9091"                 # si tu veux y accéder depuis l'hôte
+    volumes:
+      - pushgw_data:/data          # persistance du fichier si demandé
+    command:
+      - '--web.listen-address=:9091'
+      - '--web.enable-admin-api'            # utile pour management via HTTP
+      - '--persistence.file=/data/metrics.store'   # active la persistance
+      - '--persistence.interval=1m'         # fréquence d'écriture
+    restart: unless-stopped
+      
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+  pushgw_data:
+   

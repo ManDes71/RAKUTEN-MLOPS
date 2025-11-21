@@ -111,6 +111,8 @@ artifacts/**
 # /models/
 .dvc/config.local
 
+mlruns/
+
 # /nltk_data
 nltk_data/
 
@@ -118,3 +120,16 @@ nltk_data/
 tmp/
 nohup.out
 mlruns/
+
+# Fichiers Windows Zone.Identifier
+*:Zone.Identifier
+*.Identifier
+
+# doc
+TRAINING_WORKER.md
+README_sav.md
+README_sav2.md
+NOTIFICATIONS.md
+QUICK_START_EMAIL.md
+EMAIL_SETUP.md
+TROUBLESHOOTING.md

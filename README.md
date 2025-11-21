@@ -1,317 +1,476 @@
 
 
 
-# Template\_MLOps\_classification\_e-commerce
+# 🚀 Template MLOps - Classification E-Commerce Rakuten
 
-Pipeline MLOps pour classification e-commerce (texte + image) avec **Docker**, **DVC** et **TensorFlow/Keras**.
+Pipeline MLOps complet pour la classification multimodale (texte + image) de produits e-commerce avec **Docker**, **DVC**, **TensorFlow/Keras**, **MLflow**, **Prometheus** et **Grafana**.
 
-## 🧭 Vue d'ensemble
-
-Pipeline MLOps complet avec Docker Compose, MLflow et support GPU pour la classification multimodale (texte + image) de produits e-commerce.
-
-### Services disponibles
-
-1. **MLflow Server** 
-   - Tracking automatique des expériences
-   - Accessible sur http://localhost:5000
-
-2. **Preprocessing** 
-   - Import des données depuis S3 (optionnel)
-   - Copie `data/raw` → `data/preprocessed`
-   - Extraction de features (texte NLTK + chemins images) → `artifacts/*.pkl`
-
-3. **Training (CPU ou GPU)**
-   - **LSTM** pour la classification de texte
-   - **VGG16** pour la classification d'images
-   - **Modèle combiné** multimodal
-   - Tracking MLflow automatique des métriques et modèles
-
-4. **Prediction**
-   - Inférence sur les données de test
-   - Génération de prédictions au format JSON
-
-5. **API d'inférence FastAPI**
-   - Endpoints pour texte seul, image seule, ou multimodal
-   - Interface Swagger interactive sur http://localhost:8000/docs
-   - Support des uploads d'images et saisie de texte
-
-### Architecture du preprocessing
-
-Le service `preprocess` est modulaire avec 3 étapes indépendantes :
-
-| Étape | Commande | Description |
-|-------|----------|-------------|
-| **import** | `docker run ... preprocess import` | Télécharge les CSV depuis S3. Les images doivent être téléchargées manuellement depuis [Challengedata](https://challengedata.ens.fr/participants/challenges/35/) |
-| **copy** | `docker run ... preprocess copy` | Copie `data/raw` → `data/preprocessed` pour séparer données brutes et traitées |
-| **features** | `docker run ... preprocess features` | Tokenization NLTK du texte et extraction des features → `artifacts/*.pkl` |
-| **all** | `docker run ... preprocess all` | Exécute les 3 étapes séquentiellement | 
+[![Python](https://img.shields.io/badge/Python-3.10-blue.svg)](https://www.python.org/)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.16-orange.svg)](https://www.tensorflow.org/)
+[![Docker](https://img.shields.io/badge/Docker-24+-blue.svg)](https://www.docker.com/)
+[![MLflow](https://img.shields.io/badge/MLflow-Tracking-green.svg)](https://mlflow.org/)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
 
-## ⚡ Quick Start
+## 📋 Table des matières
+
+- [Vue d'ensemble](#-vue-densemble)
+- [Quick Start](#-quick-start-5-minutes)
+- [Architecture](#-architecture)
+- [Installation](#-installation)
+- [Utilisation](#-utilisation)
+- [Monitoring & Notifications](#-monitoring--notifications)
+- [API Training Queue](#-api-training-queue-avec-redis)
+- [Troubleshooting](#-troubleshooting)
+- [Documentation avancée](#-documentation-avancée)
+
+---
+
+## 🎯 Vue d'ensemble
+
+Ce projet implémente un pipeline MLOps complet pour classifier des produits e-commerce en **27 catégories** en combinant :
+- **Texte** (descriptions produits) → Modèle LSTM
+- **Images** (photos produits) → Modèle MobileNetV2
+- **Fusion** → Modèle concatené optimisé
+
+### 🏗️ Services disponibles
+
+| Service | Description | Port | Doc |
+|---------|-------------|------|-----|
+| **MLflow** | Tracking des expériences ML | 5000 | [Doc](#mlflow-tracking) |
+| **API FastAPI** | Inférence REST + Training Queue | 8000 | [Swagger](http://localhost:8000/docs) |
+| **Grafana** | Dashboards monitoring | 3000 | [Doc](#grafana-monitoring) |
+| **Prometheus** | Collecte métriques | 9090 | - |
+| **Redis** | File d'attente training | 6379 | [Doc](#api-training-queue-avec-redis) |
+| **Preprocessing** | Pipeline ETL | - | [Doc](#preprocessing) |
+| **Training** | Entraînement CPU/GPU | - | [Doc](#entraînement) |
+| **Prediction** | Inférence batch test | - | [Doc](#predictions) |
+
+---
+
+## ⚡ Quick Start (5 minutes)
 
 ```bash
-# 1. Cloner le dépôt
+# 1. Cloner et entrer dans le projet
 git clone https://github.com/DataScientest-Studio/JUIL25-CMLOPS-RAKUTEN.git
 cd JUIL25-CMLOPS-RAKUTEN
 
-# 2. Corriger les permissions (si nécessaire)
-sudo chown -R $(id -u):$(id -g) mlruns models artifacts logs
+# 2. Télécharger les données (images requises)
+# Depuis : https://challengedata.ens.fr/participants/challenges/35/
+# Placer dans : data/raw/image_train/ et data/raw/image_test/
 
-# 3. Voir les commandes disponibles
-make help
+# 3. Corriger les permissions
+sudo chown -R $(id -u):$(id -g) mlruns models artifacts logs data
 
-# 4. Pipeline complet
-make preprocess    # Preprocessing des données
-make train         # Entraînement CPU (ou make train-gpu pour GPU)
-make api           # Lancer l'API
+# 4. Pipeline ML complet
+make preprocess          # Préparation des données
+make train-gpu           # Entraînement (ou make train pour CPU)
 
-# 5. Accéder aux interfaces
-# - API: http://localhost:8000/docs
-# - MLflow: http://localhost:5000
-```
-
----
-
-## 📦 Prérequis
-
-* Docker ≥ 24
-* (Optionnel) WSL2 (Ubuntu) si tu es sous Windows
-* DVC ≥ 3.6x (remote configuré, ex : `gdrive`)
-* Python 3.10 sur l’hôte **non requis** (tout s’exécute dans Docker)
-* Les images sont à télécharger directement depuis https://challengedata.ens.fr/participants/challenges/35/, vous devez les déposer dans les  dossiers image_train et image_test en respectant la structute suivante (dossier data/raw)
-Localisation alternative des sources : https://www.kaggle.com/datasets/parth70142/rakuten
-Adresse du présent dépôt : https://github.com/DataScientest-Studio/JUIL25-CMLOPS-RAKUTEN
----
-
-## 🗂️ Arborescence (hôte)
-
-```
-repo/
-├─ src/
-│  ├─ data/                  # import/copy
-│  └─ features/              # preprocessing texte & images
-├─ pipelines/
-│  └─ preprocess.py          # CLI: all | copy | features
-├─ docker/
-│  └─ Dockerfile.preprocessing
-├─ data/
-│  ├─ raw/                   # CSV + images (gérés par DVC)
-│  └─ preprocessed/          # (généré)
-├─ artifacts/                # X_train.pkl, y_train.pkl, ...
-├─ models/                   # (monté ou non selon config)
-├─ nltk_data/                # (option volume si non-baked)
-├─ .dvc/                     # cache & config DVC
-├─ .gitignore
-└─ .dockerignore
-```
-
-
----
-
-## ▶️ Exécution : docker-preprocessing
-
-L’ENTRYPOINT accepte : `all | import | copy | features | 2 | 3`.
-
-### Variables d’environnement (avec valeurs par défaut dans l’image)
-
-* `RAW_DIR="data/raw"`
-* `PREPROC_DIR="data/preprocessed"`
-* `ARTIFACTS_DIR="artifacts"`
-* `BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/"`
-* (optionnels) `ASSUME_YES=1` *(évite les input())*, `SKIP_IMAGES=1` *(ne tente pas de lister/télécharger `image_train/` depuis S3)*
-
-
-
-
----
-
-### Étape 1 — **import** (S3 → `data/raw`)
-
-**But :** télécharger les **CSV** bruts (et créer la structure d’images) dans `RAW_DIR` .
-
-* **Entrées :**
-
-  * `BUCKET_URL` (par défaut : S3 public du projet)
-  * `RAW_DIR` (par défaut `data/raw`)
-
-* **Sorties :**
-
-  * `RAW_DIR/X_train_update.csv`
-  * `RAW_DIR/X_test_update.csv`
-  * `RAW_DIR/Y_train_CVw08PX.csv`
-  * `RAW_DIR/image_train/` et `RAW_DIR/image_test/` (dossiers créés ; **images non téléchargées** si `SKIP_IMAGES=1`, recommandé car gérées par DVC)
-
-* **Comportement :**
-
-  
-  * Utilise `BUCKET_URL` pour les CSV ; pour les images, on déconseille le téléchargement direct (privilégier DVC).
-
-**Commandes :**
-
-```bash
-# Étape 1 seule
-docker run --rm -u $(id -u):$(id -g) \
-  -v "$PWD/data:/app/data" \
-  -e ASSUME_YES=1 \         # évite les inputs des programmes
-  -e SKIP_IMAGES=1 \        # évite de tenter lister/télécharger les images
-  -e RAW_DIR="data/raw" \
-  -e BUCKET_URL="https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/" \
-  docker-preprocessing import
-```
-
-> 💡Pour ne pas (re)télécharger et travailler sur les données locales/DVC, **ne pas lancer** avec le paramêtre **`import`**  mais plutôt enchaîner directement avec **`copy`** puis **`features`**. Pour tester sans toucher `data/raw` (suivi par DVC), on peut utiliser un autre dossier : `-e RAW_DIR="data/raw2"` avec `import` ou `copy`.
-
----
-
-
-
-### Étape 2 — **copy** (`data/raw` → `data/preprocessed`)
-
-```bash
-rm -rf data/preprocessed
-docker run --rm -u $(id -u):$(id -g) \
-  -v "$PWD/data:/app/data" \
-  -v "$PWD/artifacts:/app/artifacts" \
-  -v "$PWD/models:/app/models" \
-  -e ASSUME_YES=1 -e SKIP_IMAGES=1 \
-  -e RAW_DIR="data/raw" -e PREPROC_DIR="data/preprocessed" \
-  -e ARTIFACTS_DIR="artifacts" \
-  docker-preprocessing copy
-```
-
-### Étape 3 — **features** → `artifacts/*.pkl`
-
-```bash
-docker run --rm -u $(id -u):$(id -g) \
-  -v "$PWD/data:/app/data" \
-  -v "$PWD/artifacts:/app/artifacts" \
-  -v "$PWD/models:/app/models" \
-  -e ASSUME_YES=1 -e SKIP_IMAGES=1 \
-  -e RAW_DIR="data/raw" -e PREPROC_DIR="data/preprocessed" \
-  -e ARTIFACTS_DIR="artifacts" \
-  docker-preprocessing features
-```
-
-### Tout faire — **all** (import → copy → features)
-
-```bash
-docker run --rm -u $(id -u):$(id -g) \
-  -v "$PWD/data:/app/data" \
-  -v "$PWD/artifacts:/app/artifacts" \
-  -v "$PWD/models:/app/models" \
-  -e ASSUME_YES=1 -e SKIP_IMAGES=1 \
-  docker-preprocessing
-```
-
----
-
-## 🚀 Utilisation avec Makefile (Recommandé)
-
-Le projet dispose d'un **Makefile** qui simplifie l'exécution de tous les services. Voici les commandes principales :
-
-### Commandes de base
-
-```bash
-# Afficher toutes les commandes disponibles
-make help
-
-# Construire toutes les images Docker
-make build
-
-# Lancer tous les services du pipeline (sauf API)
-make up
-```
-
-### Pipeline ML complet
-
-#### 1. Preprocessing des données
-```bash
-# Lancer le preprocessing (mode interactif - affiche les logs)
-make preprocess
-
-# Lancer en arrière-plan
-make preprocess-bg
-```
-
-#### 2. Entraînement des modèles
-
-**Version CPU (par défaut)**
-```bash
-# Entraînement interactif (vous voyez les epochs défiler)
-make train
-
-# Entraînement en arrière-plan
-make train-bg
-
-# Construire uniquement l'image d'entraînement CPU
-make build-train
-```
-
-**Version GPU (si vous avez un GPU NVIDIA)**
-```bash
-# Entraînement GPU interactif (vous voyez les epochs et métriques en temps réel)
-make train-gpu
-
-# Entraînement GPU en arrière-plan
-make train-gpu-bg
-
-# Construire uniquement l'image d'entraînement GPU
-make build-train-gpu
-```
-
-#### 3. Prédictions
-```bash
-# Lancer les prédictions (mode interactif)
-make predict
-
-# Lancer en arrière-plan
-make predict-bg
-```
-
-#### 4. Tests
-```bash
-# Lancer les tests
-make test
-
-# Lancer en arrière-plan
-make test-bg
-```
-
-### API d'inférence
-
-```bash
-# Lancer l'API (mode interactif)
+# 5. Lancer l'API d'inférence
 make api
 
-# Lancer l'API en arrière-plan
-make api-bg
-
-# L'API est accessible sur : http://localhost:8000/docs
-```
-
-### Commandes de gestion
+# 6. Accéder aux interfaces
+# - API Swagger: http://localhost:8000/docs
+# - MLflow: http://localhost:5000
+# - Grafana: http://localhost:3000 (admin/admin par défaut)
 
 ```bash
-# Arrêter tous les services
-make down
+# 7. Monitoring complet
+make monitoring              # Démarrer Prometheus + Grafana + Pushgateway
 
-# Voir les logs en temps réel
-make logs
+# 8. Accéder aux interfaces de monitoring
+# - API Swagger: http://localhost:8000/docs
+# - MLflow: http://localhost:5000
+# - Grafana: http://localhost:3000 (admin/admin par défaut)
+# - Prometheus: http://localhost:9090
+```
 
-# Voir les logs d'un service spécifique
-make logs-train
-make logs-api
-make logs-predict
+```
 
-# Voir le statut des conteneurs
-make status
+### 📊 Surveiller l'entraînement en temps réel
 
-# Nettoyer complètement (conteneurs, volumes, images)
-make clean
+```bash
+# Logs détaillés
+docker logs -f ml-train-gpu
+
+# Dashboard Grafana
+open http://localhost:3000  # → "ML Training" dashboard
 ```
 
 ---
+
+## 🏛️ Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     Client / User                            │
+└──────────────┬──────────────────────────┬───────────────────┘
+               │                          │
+               ▼                          ▼
+    ┌──────────────────┐       ┌──────────────────┐
+    │   FastAPI (8000) │       │  Grafana (3000)  │
+    │   - Inférence    │       │   - Dashboards   │
+    │   - /train/start │       │   - Alertes      │
+    └────────┬─────────┘       └─────────┬────────┘
+             │                           │
+             ▼                           ▼
+      ┌────────────┐            ┌──────────────────┐
+      │   Redis    │            │   Prometheus     │
+      │  (Queue)   │            │  (Métriques)     │
+      └─────┬──────┘            └─────────┬────────┘
+            │                             │
+            ▼                             ▼
+   ┌─────────────────┐          ┌──────────────────┐
+   │ Training Worker │◄─────────┤  Pushgateway     │
+   │  (Host Python)  │          │  (Export)        │
+   └────────┬────────┘          └──────────────────┘
+            │
+            ▼
+   ┌─────────────────────────────────────────┐
+   │  Training Pipeline (Docker GPU)         │
+   │  ┌─────────┐ ┌──────────┐ ┌──────────┐ │
+   │  │  LSTM   │→│MobileNet │→│Concatena │ │
+   │  │ (Texte) │ │ (Image)  │ │  (Fusion)│ │
+   │  └─────────┘ └──────────┘ └──────────┘ │
+   │         ↓            ↓            ↓      │
+   │    ┌──────────────────────────────┐     │
+   │    │      MLflow (Tracking)       │     │
+   │    └──────────────────────────────┘     │
+   └─────────────────────────────────────────┘
+```
+
+
+---
+
+## 📚 Utilisation
+
+### 🎛️ Commandes Make (Recommandé)
+
+```bash
+# Voir toutes les commandes
+make help
+
+# ── Pipeline ML ──────────────────────────────────
+make preprocess              # Preprocessing données
+make train                   # Entraînement CPU
+make train-gpu               # Entraînement GPU
+make predict                 # Prédictions sur test
+make api                     # Lancer API FastAPI
+
+# ── Monitoring ──────────────────────────────────
+make monitoring              # Prometheus + Grafana + Pushgateway
+make worker                  # Worker queue Redis (training via API)
+make full-stack              # Tout démarrer (monitoring + redis + api)
+
+# ── Gestion ──────────────────────────────────────
+make build                   # Construire toutes les images
+make build-train-gpu         # Construire image training GPU
+make up                      # Démarrer services
+make down                    # Arrêter services
+make logs                    # Voir logs
+make status                  # Statut containers
+make clean                   # Nettoyer tout
+```
+
+### 📋 Pipeline Complet Pas-à-Pas
+
+```bash
+# Étape 1 : Préparation des données
+make preprocess              # ~2-5 min
+
+# Étape 2 : Entraînement (GPU recommandé)
+make train-gpu               # ~15-20 min
+# Ou CPU (plus lent) :
+make train                   # ~45-60 min
+
+# Étape 3 : Monitoring (pendant l'entraînement)
+# Ouvrir Grafana : http://localhost:3000
+# Dashboard "ML Training" affiche :
+#   - Progression (0-100%)
+#   - État par modèle (LSTM, MobileNetV2, Concatenate)
+#   - Accuracy en temps réel
+#   - Durée d'entraînement
+
+# Étape 4 : Prédictions
+make predict                 # Génère predictions/predictions.json
+
+# Étape 5 : API d'inférence
+make api                     # API sur http://localhost:8000
+# Tester sur : http://localhost:8000/docs
+```
+
+---
+
+## 📊 Monitoring & Notifications
+
+### Grafana Monitoring
+
+Le dashboard **"ML Training"** affiche en temps réel :
+
+| Panneau | Métriques | Utilité |
+|---------|-----------|---------|
+| **Progression** | 0-100% avec étapes | Voir où en est l'entraînement |
+| **État Training** | LSTM, MobileNetV2, Concatenate | Quel modèle est actif |
+| **Validation Accuracy** | Graphique temps réel | Performance des modèles |
+| **Gauges Accuracy** | LSTM (67%), MobileNetV2 (44%), Concat (68%) | Résultats finaux |
+| **Durée** | Secondes par modèle | Temps d'exécution |
+| **Statut** | SUCCESS/FAILED | Détection erreurs |
+
+**Accès Grafana :**
+```bash
+# Démarrer Grafana
+make monitoring
+
+# Accéder : http://localhost:3000
+# Credentials : admin / admin (par défaut - changez dans .env avec GF_ADMIN_PASSWORD)
+# Dashboard : "ML Training"
+```
+
+**Métriques Prometheus collectées :**
+- `ml_training_progress_percent` : Progression 0-100%
+- `ml_training_stage` : Étape actuelle (0=idle, 1=loading, 2=lstm, 3=mobilenetv2, 4=concatenate, 5=complete)
+- `ml_training_in_progress` : Modèle en cours (0/1 par type)
+- `ml_validation_final_accuracy` : Accuracy validation par modèle
+- `ml_training_duration_seconds` : Durée par étape
+- `ml_training_success` : Succès/échec (0/1)
+
+### 📧 Notifications Email
+
+Recevez des emails automatiques à chaque fin d'entraînement avec les métriques.
+
+**Configuration rapide (Gmail) :**
+
+```bash
+# 1. Créer mot de passe d'application Gmail
+# → https://myaccount.google.com/apppasswords
+# → Créer "Rakuten ML" → Copier le mot de passe
+
+# 2. Créer fichier .env
+cp .env.example .env
+
+# 3. Éditer .env
+nano .env
+```
+
+**Contenu .env :**
+```bash
+# Email Gmail expéditeur
+SMTP_SENDER=votre.email@gmail.com
+
+# Destinataire(s) - plusieurs emails possibles
+NOTIFICATION_EMAIL=alice@gmail.com,bob@outlook.com,charlie@company.fr
+
+# Configuration Gmail
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+SMTP_PASSWORD=abcdefghijklmnop  # Mot de passe d'application (16 caractères)
+```
+
+```bash
+# 4. Redémarrer
+docker-compose down && docker-compose up -d
+
+# 5. Tester
+make train-gpu
+# → Email envoyé automatiquement à la fin
+```
+
+**Format email :**
+```
+🎉 Entraînement ML terminé
+
+LSTM Accuracy: 67.4%
+MobileNetV2 Accuracy: 42.9%
+Concatenate Accuracy: 68.0%
+
+Durée totale: 14.5 minutes
+Status: ✅ COMPLETED
+```
+
+📖 **Documentation complète** : Voir [EMAIL_SETUP.md](EMAIL_SETUP.md) et [NOTIFICATIONS.md](NOTIFICATIONS.md)
+
+---
+
+## 🚀 API Training Queue (avec Redis)
+
+Le système de training peut être déclenché via l'API REST, permettant :
+- ✅ **File d'attente** : Multiples demandes sans conflit
+- ✅ **Monitoring** : Statut en temps réel via API
+- ✅ **Asynchrone** : Déclencher et surveiller sans bloquer
+- ✅ **Non-intrusif** : `train.py` reste inchangé
+
+### Architecture
+
+```
+Client ──POST /train/start──▶ FastAPI ──▶ Redis Queue
+                                               │
+                                               ▼
+                                         Training Worker
+                                         (Host Python)
+                                               │
+                                               ▼
+                                        make train-gpu
+                                         (train.py)
+```
+
+### Démarrage
+
+```bash
+# Terminal 1 : Démarrer l'infrastructure
+make full-stack          # Redis + API + Monitoring
+
+# Terminal 2 : Démarrer le worker
+make worker              # Écoute la queue Redis
+```
+
+### Utilisation de l'API
+
+**1. Déclencher un entraînement**
+```bash
+# Via curl
+curl -X POST http://localhost:8000/train/start \
+  -H "Content-Type: application/json" \
+  -d '{"args": "all", "priority": 0}'
+
+# Réponse
+{
+  "status": "queued",
+  "message": "Entraînement ajouté à la queue (position 0)",
+  "job": {
+    "timestamp": "2025-11-16T18:30:00",
+    "args": "all",
+    "priority": 0
+  }
+}
+```
+
+**2. Consulter le statut**
+```bash
+curl http://localhost:8000/train/status
+
+# Réponse (en cours)
+{
+  "status": "running",
+  "timestamp": "2025-11-16T18:30:05",
+  "metrics": {"message": "Training started"}
+}
+
+# Réponse (terminé)
+{
+  "status": "completed",
+  "timestamp": "2025-11-16T18:45:23",
+  "metrics": {
+    "lstm_accuracy": 0.674,
+    "mobilenetv2_accuracy": 0.429,
+    "concatenate_accuracy": 0.680,
+    "total_duration": 874.3
+  }
+}
+```
+
+**3. Voir la file d'attente**
+```bash
+curl http://localhost:8000/train/queue
+
+{
+  "queue_length": 2,
+  "jobs": [
+    {"timestamp": "...", "args": "all", "priority": 0},
+    {"timestamp": "...", "args": "concatenate", "priority": 1}
+  ]
+}
+```
+
+### Interface Swagger
+
+Accédez à **http://localhost:8000/docs** pour une interface interactive.
+
+📖 **Documentation complète** : Voir [TRAINING_WORKER.md](TRAINING_WORKER.md)
+
+---
+
+
+## 📁 Structure du projet
+
+```
+JUIL25-CMLOPS-RAKUTEN/
+├── 📁 api/                          # API FastAPI
+│   ├── main.py                      # Endpoints inférence + training queue
+│   └── nomenclature.csv             # Mapping catégories
+│
+├── 📁 artifacts/                    # Features extraites (pkl)
+│   ├── X_train.pkl, X_val.pkl       # Features preprocessed
+│   ├── y_train.pkl, y_val.pkl       # Labels
+│   └── training_status.json         # Statut temps réel
+│
+├── 📁 data/
+│   ├── raw/                         # Données brutes (DVC)
+│   │   ├── X_train_update.csv       # Descriptions + chemins images
+│   │   ├── Y_train_CVw08PX.csv      # Labels
+│   │   ├── image_train/             # ~84k images (MANUEL)
+│   │   └── image_test/              # ~13k images (MANUEL)
+│   └── preprocessed/                # Données copiées/traitées
+│
+├── 📁 docker/                       # Dockerfiles
+│   ├── Dockerfile.api               # API FastAPI
+│   ├── Dockerfile.train             # Training CPU
+│   ├── Dockerfile.traingpu          # Training GPU
+│   ├── Dockerfile.preprocessing     # ETL pipeline
+│   └── Dockerfile.predict           # Inférence batch
+│
+├── 📁 grafana/                      # Configuration Grafana
+│   └── provisioning/
+│       └── dashboards/
+│           └── ml-training.json     # Dashboard ML Training
+│
+├── 📁 logs/                         # Logs TensorBoard
+│   ├── train/                       # Logs training
+│   └── validation/                  # Logs validation
+│
+├── 📁 models/                       # Modèles entraînés
+│   ├── best_lstm_model.h5           # LSTM (texte)
+│   ├── best_mobilenetv2_model.h5    # MobileNetV2 (images)
+│   ├── concatenate.h5               # Modèle fusionné
+│   ├── best_weights.pkl             # Poids optimisés
+│   ├── tokenizer_config.json        # Config tokenizer
+│   └── mapper.json                  # Mapping catégories
+│
+├── 📁 mlruns/                       # Artifacts MLflow
+│
+├── 📁 pipelines/                    # Scripts pipeline
+│   ├── preprocess.py                # ETL : import→copy→features
+│   ├── train.py                     # Training : LSTM + MobileNetV2 + Concatenate
+│   └── run_predict.py               # Prédictions batch
+│
+├── 📁 scripts/                      # Scripts utilitaires
+│   ├── training_worker.py           # Worker Redis queue
+│   ├── setup_nltk.py                # Download NLTK data
+│   └── diagnostic.py                # Diagnostic modèles
+│
+├── 📁 src/                          # Code source
+│   ├── data/                        # Import/copy données
+│   ├── features/                    # Extraction features
+│   ├── models/                      # Définitions modèles
+│   │   ├── train_model.py           # TextLSTM, MobileNetV2, concatenate
+│   │   └── model_loader.py          # Chargement modèles
+│   ├── monitoring/
+│   │   └── metrics.py               # Push métriques Prometheus
+│   └── visualization/               # Plots et viz
+│
+├── 📄 docker-compose.yml            # Orchestration services
+├── 📄 Makefile                      # Commandes simplifiées
+├── 📄 requirements.*.txt            # Dépendances Python
+├── 📄 .env.example                  # Template configuration
+│
+└── 📖 Documentation
+    ├── README.md                    # Ce fichier
+    ├── TRAINING_WORKER.md           # Doc API queue Redis
+    ├── EMAIL_SETUP.md               # Config notifications email
+    ├── NOTIFICATIONS.md             # Système notifications complet
+    └── TROUBLESHOOTING.md           # Guide dépannage
+```
+
 
 ## 🐳 Utilisation directe avec Docker Compose
 
@@ -384,38 +543,6 @@ docker-compose ps
 
 ---
 
-## 🔧 Résolution de problèmes
-
-### Problème de permissions sur mlruns
-Si vous rencontrez une erreur `PermissionError` avec le dossier `mlruns` :
-```bash
-sudo chown -R $(id -u):$(id -g) mlruns
-```
-
-### Problème de permissions générales
-```bash
-sudo chown -R $(id -u):$(id -g) mlruns models artifacts logs data
-```
-
-### Reconstruire une image spécifique
-```bash
-# Avec Makefile
-make build-train-gpu
-
-# Avec docker-compose
-docker-compose --profile gpu build traingpu
-```
-
-### Nettoyer complètement Docker
-```bash
-# Avec Makefile
-make clean
-make prune
-
-# Manuellement
-docker-compose down -v --rmi local
-docker system prune -f
-```
 
 ---
 
@@ -467,67 +594,6 @@ image_1005548636_product_*.jpg
 ---
 
 
-## 📝 Architecture des services Docker
-
-### Services et Profiles
-
-| Service | Profile | Description | Port |
-|---------|---------|-------------|------|
-| `mlflow` | - (toujours actif) | Serveur de tracking MLflow | 5000 |
-| `preprocess` | - (toujours actif) | Preprocessing des données | - |
-| `test` | - (toujours actif) | Tests unitaires | - |
-| `train` | `cpu` | Entraînement CPU (LSTM + VGG16) | - |
-| `traingpu` | `gpu` | Entraînement GPU (LSTM + VGG16) | - |
-| `predict` | `cpu` | Prédictions sur données de test | - |
-| `api` | `cpu` | API FastAPI d'inférence | 8000 |
-
-### Dépendances entre services
-
-```
-mlflow (démarrage)
-  ↓
-preprocess (se termine)
-  ↓
-train / traingpu (se termine)
-  ↓
-predict (se termine)
-  ↓
-test
-```
-
----
-
-## 🛠️ Configuration avancée
-
-### Variables d'environnement
-
-Les variables suivantes peuvent être configurées dans un fichier `.env` :
-
-```bash
-# Environnement
-ENV=dev
-LOG_LEVEL=INFO
-
-# MLflow
-MLFLOWTRACKING_URI=http://mlflow:5000
-MLFLOW_EXPERIMENT_NAME=rakuten_classification
-
-# GPU (pour le service traingpu)
-NVIDIA_VISIBLE_DEVICES=all
-
-# User/Group IDs (pour les permissions)
-UID=1000
-GID=1000
-```
-
-### Volumes partagés
-
-Tous les services partagent les volumes suivants :
-- `./data` → `/app/data` (données brutes et preprocessed)
-- `./artifacts` → `/app/artifacts` (features extraites)
-- `./models` → `/app/models` (modèles entraînés)
-- `./logs` → `/app/logs` (logs TensorBoard)
-- `./mlruns` → `/app/mlruns` (artifacts MLflow)
 
 ---
 
@@ -580,5 +646,6 @@ make prune                   # Nettoyage des ressources Docker
 
 ---
 
+docker compose restart node-exporter && sleep 5
 
 

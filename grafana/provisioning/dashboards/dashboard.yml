@@ -1,0 +1,18 @@
+# grafana/provisioning/dashboards/dashboard.yml
+
+apiVersion: 1
+
+providers:
+  # Provider pour les dashboards MLOps
+  - name: 'MLOps Dashboards'
+    orgId: 1
+    folder: 'MLOPS'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false
+      
+      
