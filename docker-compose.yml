@@ -37,6 +37,7 @@ services:
     image: python:3.10-slim
     container_name: mlflow
     working_dir: /app
+    user: "${UID:-1000}:${GID:-1000}"
     command: >
       sh -c "pip install --no-cache-dir mlflow[extras]==2.15.1 &&
              export MLFLOW_HOST=0.0.0.0 &&
