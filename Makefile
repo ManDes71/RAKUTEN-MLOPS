@@ -212,6 +212,14 @@ shell: ## Ouvrir un shell dans le conteneur de prédiction
 shell-train: ## Ouvrir un shell dans le conteneur de training
 	docker compose -f $(COMPOSE_FILE) exec $(SERVICE_TRAIN) /bin/bash
 
+simulate-weeks: ## Générer les datasets hebdo simulés (drift)
+	@echo "$(GREEN)Génération des semaines simulées (drift)...$(NC)"
+	PYTHONPATH=. python scripts/manage_simulated_weeks.py generate
+
+rotate-week: ## Copier localement la prochaine semaine simulée vers data/last-week
+	@echo "$(GREEN)Rotation des semaines simulées → data/last-week...$(NC)"
+	PYTHONPATH=. python scripts/manage_simulated_weeks.py rotate
+
 clean: ## Arrêter et supprimer conteneurs, volumes et images
 	@echo "$(GREEN)Nettoyage complet...$(NC)"
 	docker compose -f $(COMPOSE_FILE) down -v --rmi local

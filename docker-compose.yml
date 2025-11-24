@@ -42,10 +42,10 @@ services:
       sh -c "pip install --user --no-cache-dir mlflow[extras]==2.15.1 &&
              export PATH=/tmp/.local/bin:$$PATH &&
              export MLFLOW_HOST=0.0.0.0 &&
-             mlflow server
-               --host 0.0.0.0
-               --port 5000
-               --backend-store-uri sqlite:///mlflow.db
+             mlflow server 
+               --host 0.0.0.0 
+               --port 5000 
+               --backend-store-uri sqlite:///mlflow.db 
                --default-artifact-root /app/mlruns"
     ports:
       - "5000:5000"
