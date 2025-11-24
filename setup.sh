@@ -14,17 +14,17 @@ echo "$(printf '%*s' 120 | tr ' ' '=')"
 
 
 # Arrêter et supprimer tous les conteneurs
-[ -n "$(docker ps -aq)" ] && docker stop $(docker ps -aq)
-[ -n "$(docker ps -aq)" ] && docker rm -f $(docker ps -aq)
+#[ -n "$(docker ps -aq)" ] && docker stop $(docker ps -aq)
+#[ -n "$(docker ps -aq)" ] && docker rm -f $(docker ps -aq)
 
 # Supprimer toutes les images
-[ -n "$(docker images -aq)" ] && docker rmi -f $(docker images -aq)
+#[ -n "$(docker images -aq)" ] && docker rmi -f $(docker images -aq)
 
 # Supprimer tous les volumes inutilisés
-docker volume prune -f
+#docker volume prune -f
 
 # Nettoyer le cache de construction
-docker builder prune -af
+#docker builder prune -af
 
 
 echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service preprocessing"
@@ -53,29 +53,29 @@ docker images python:3.10-slim
 echo "$(printf '%*s' 120 | tr ' ' '=')"
 echo
 
-# # # ============================================================== Arrêt des services Docker
-# # echo "$(printf '%*s' 120 | tr ' ' '=')"
-# # echo "Etape 2: Arrêt des images Docker"
-# # echo "$(printf '%*s' 120 | tr ' ' '=')"
-# # docker container prune -f
-# # docker container ps --all
-# # docker image prune -fa
-# # echo ""
+# ============================================================== Arrêt des services Docker
+echo "$(printf '%*s' 120 | tr ' ' '=')"
+echo "Etape 2: Arrêt des images Docker"
+echo "$(printf '%*s' 120 | tr ' ' '=')"
+#docker container prune -f
+#docker container ps --all
+#docker image prune -fa
+echo ""
 
-# rm artifacts/*.pkl || true
+rm artifacts/*.pkl || true
 
-# # ============================================================== Redémarrage des services Docker
-# echo "$(printf '%*s' 120 | tr ' ' '=')"
-# echo "Etape 3: Redémarrage des services Docker"
-# echo "$(printf '%*s' 120 | tr ' ' '=')"
+# ============================================================== Redémarrage des services Docker
+echo "$(printf '%*s' 120 | tr ' ' '=')"
+echo "Etape 3: Redémarrage des services Docker"
+echo "$(printf '%*s' 120 | tr ' ' '=')"
 
-# echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service mlflow"
-# docker compose -f docker-compose.yml up -d mlflow
-# docker ps -a --filter "name=mlflow"
+echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service mlflow"
+docker compose -f docker-compose.yml up -d mlflow
+docker ps -a --filter "name=mlflow"
 
-# # echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service preprocessing"
-# # docker compose -f docker-compose.yml up -d preprocess
-# # docker ps -a --filter "name=ml-preprocess"
+#echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service preprocessing"
+#docker compose -f docker-compose.yml up -d preprocess
+#docker ps -a --filter "name=ml-preprocess"
 
 # # echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service train"
 # # docker compose --profile cpu -f docker-compose.yml up -d train
@@ -85,17 +85,17 @@ echo
 # # docker compose --profile cpu -f docker-compose.yml up -d predict
 # # docker ps -a --filter "name=ml-predict"
 
-# echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service test"
-# docker compose -f docker-compose.yml up -d test
-# docker ps -a --filter "name=ml-test"
+echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service test"
+docker compose -f docker-compose.yml up -d test
+docker ps -a --filter "name=ml-test"
 
-# echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service api"
-# docker compose --profile cpu -f docker-compose.yml up -d api
-# docker ps -a --filter "name=ml-api"
+echo "$(date '+%d/%m/%Y %H:%M:%S') $(printf '%*s' 60 | tr ' ' '-') service api"
+docker compose --profile cpu -f docker-compose.yml up -d api
+docker ps -a --filter "name=ml-api"
 
 
-# echo
-# echo
-# echo "$(printf '%*s' 120 | tr ' ' '=')"
-# echo "Déploiement terminé avec succès."
-# echo "$(printf '%*s' 120 | tr ' ' '=')"
+echo
+echo
+echo "$(printf '%*s' 120 | tr ' ' '=')"
+echo "Déploiement terminé avec succès."
+echo "$(printf '%*s' 120 | tr ' ' '=')"

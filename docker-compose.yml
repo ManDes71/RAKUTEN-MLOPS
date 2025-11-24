@@ -39,7 +39,8 @@ services:
     working_dir: /app
     user: "${UID:-1000}:${GID:-1000}"
     command: >
-      sh -c "pip install --no-cache-dir mlflow[extras]==2.15.1 &&
+      sh -c "pip install --user --no-cache-dir mlflow[extras]==2.15.1 &&
+             export PATH=/tmp/.local/bin:$$PATH &&
              export MLFLOW_HOST=0.0.0.0 &&
              mlflow server
                --host 0.0.0.0
@@ -51,6 +52,8 @@ services:
     volumes: *shared-volumes 
     environment:
       <<: *default-env
+      HOME: /tmp
+      PATH: /tmp/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     networks: [rakuten-net]
 
   preprocess:
