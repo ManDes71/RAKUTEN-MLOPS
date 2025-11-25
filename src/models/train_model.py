@@ -23,6 +23,8 @@ import json
 import logging
 import os
 from pathlib import Path
+import uuid
+import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +81,51 @@ def get_git_commit(repo_path: str = "/app") -> str:
         logger.debug(f"Reading .git/HEAD failed: {e}")
 
     return "unknown"
+
+
+def append_experience_entry(git_commit: str,
+                            accuracy_lstm: float | None = None,
+                            accuracy_conv: float | None = None,
+                            accuracy_concat: float | None = None,
+                            out_path: str = "artifacts/experiences.json") -> None:
+    """Append an experience entry to a cumulative JSON file.
+
+    Entry format:
+      {
+        "date": ISO8601 UTC,
+        "git_commit": "<sha>",
+        "experience_id": "<uuid4>",
+        "accuracy_lstm": float|null,
+        "accuracy_conv": float|null,
+        "accuracy_concat": float|null
+      }
+    """
+    entry = {
+        "date": datetime.datetime.isoformat() + "Z",
+        "git_commit": git_commit,
+        "experience_id": str(uuid.uuid4()),
+        "accuracy_lstm": None if accuracy_lstm is None else float(accuracy_lstm),
+        "accuracy_conv": None if accuracy_conv is None else float(accuracy_conv),
+        "accuracy_concat": None if accuracy_concat is None else float(accuracy_concat),
+    }
+
+    out_file = Path(out_path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        if out_file.exists():
+            try:
+                data = json.loads(out_file.read_text(encoding="utf-8"))
+                if not isinstance(data, list):
+                    data = []
+            except Exception:
+                data = []
+        else:
+            data = []
+        data.append(entry)
+        out_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    except Exception as e:
+        logger.warning(f"Failed to append experience entry: {e}")
 
 
 class TextLSTMModel:
@@ -201,6 +248,20 @@ class TextLSTMModel:
             mlflow.log_artifact("models/best_lstm_model.h5")
             
             # Retourner l'historique pour le monitoring
+            # Enregistrer l'expérience cumulée (date, commit, id, accuracy LSTM)
+            lstm_acc = None
+            try:
+                vals = history.history.get("val_accuracy") or history.history.get("accuracy")
+                if vals:
+                    lstm_acc = float(vals[-1])
+            except Exception:
+                lstm_acc = None
+
+            try:
+                append_experience_entry(git_commit=git_commit, accuracy_lstm=lstm_acc)
+            except Exception:
+                logger.warning("Failed to write experience entry for LSTM run")
+
             return history
 
 class ImageMobileNetV2Model:
@@ -383,6 +444,28 @@ class ImageMobileNetV2Model:
             mlflow.log_artifact("models/best_mobilenetv2_model.h5")
             
             # Retourner l'historique pour le monitoring
+            # Enregistrer l'expérience cumulée (date, commit, id, accuracy conv)
+            conv_acc = None
+            try:
+                vals = history.history.get("val_accuracy") or history.history.get("accuracy")
+                if vals:
+                    conv_acc = float(vals[-1])
+            except Exception:
+                conv_acc = None
+
+            # si evaluate a donné une valeur, la prendre si disponible
+            try:
+                eval_res = locals().get("eval_res")
+                if conv_acc is None and isinstance(eval_res, (list, tuple)) and len(eval_res) >= 2:
+                    conv_acc = float(eval_res[1])
+            except Exception:
+                pass
+
+            try:
+                append_experience_entry(git_commit=git_commit, accuracy_conv=conv_acc)
+            except Exception:
+                logger.warning("Failed to write experience entry for MobileNetV2 run")
+
             return history
 
 
@@ -534,5 +617,11 @@ class concatenate:
                     mlflow.log_dict(weights_dict, "optimal_ensemble_weights.json")
             except Exception:
                 pass    
+
+            # Enregistrer l'expérience cumulée (date, commit, id, accuracy concatenation)
+            try:
+                append_experience_entry(git_commit=git_commit, accuracy_concat=best_accuracy)
+            except Exception:
+                logger.warning("Failed to write experience entry for ensemble optimization")
 
             return best_weights
