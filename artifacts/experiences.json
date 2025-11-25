@@ -1,0 +1,34 @@
+[
+  {
+    "date": "2025-11-25T22:33:45.682148Z",
+    "git_commit": "test-sha-123",
+    "experience_id": "ff365cdd-b0dc-4b40-8fb9-7818a364c261",
+    "accuracy_lstm": 0.42,
+    "accuracy_conv": null,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-25T22:40:28.466370Z",
+    "git_commit": "5305479b91c733e2a92ba98a96a27d0ab83f412b",
+    "experience_id": "78046715-4498-41df-96fe-e0620dee1e34",
+    "accuracy_lstm": 0.6718518733978271,
+    "accuracy_conv": null,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-25T22:54:30.902466Z",
+    "git_commit": "5305479b91c733e2a92ba98a96a27d0ab83f412b",
+    "experience_id": "56399c91-cf34-40ba-b3e4-1fc2ad5f2e77",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.46074074506759644,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-25T22:55:52.774491Z",
+    "git_commit": "5305479b91c733e2a92ba98a96a27d0ab83f412b",
+    "experience_id": "f7846e28-d1bb-4867-b59f-e06e57515150",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.9074074074074074
+  }
+]
