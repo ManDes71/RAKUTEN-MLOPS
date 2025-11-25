@@ -101,7 +101,7 @@ def append_experience_entry(git_commit: str,
       }
     """
     entry = {
-        "date": datetime.datetime.isoformat() + "Z",
+        "date": datetime.datetime.utcnow().isoformat() + "Z",
         "git_commit": git_commit,
         "experience_id": str(uuid.uuid4()),
         "accuracy_lstm": None if accuracy_lstm is None else float(accuracy_lstm),
@@ -135,7 +135,7 @@ class TextLSTMModel:
         self.tokenizer = Tokenizer(num_words=max_words, oov_token="<OOV>")
         self.model = None
 
-    def preprocess_and_fit(self, X_train, y_train, X_val, y_val):
+    def preprocess_and_fit(self, X_train, y_train, X_val, y_val, epochs: int = 5, batch_size: int = 32):
         # Récupérer l'ID du commit git
         git_commit = get_git_commit(repo_path="/app")
         if git_commit == "unknown":
@@ -145,12 +145,13 @@ class TextLSTMModel:
         with mlflow.start_run(run_name="lstm_training", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
            
+            # Paramètres d'entraînement (passés en argument)
             # Logger les hyperparamètres
             mlflow.log_params({
                 "max_words": self.max_words,
                 "max_sequence_length": self.max_sequence_length,
-                "epochs": 5,  # ou paramètre configurable
-                "batch_size": 32,
+                "epochs": epochs,
+                "batch_size": batch_size,
                 "optimizer": "adam",
                 "loss": "categorical_crossentropy"
             })
@@ -221,8 +222,8 @@ class TextLSTMModel:
             history = self.model.fit(
                 [train_padded_sequences],
                 tf.keras.utils.to_categorical(y_train, num_classes=27),
-                epochs=5,
-                batch_size=32,
+                epochs=epochs,
+                batch_size=batch_size,
                 validation_data=(
                     [val_padded_sequences],
                     tf.keras.utils.to_categorical(y_val, num_classes=27),
@@ -268,14 +269,13 @@ class ImageMobileNetV2Model:
     def __init__(self):
         self.model = None
 
-    def preprocess_and_fit(self, X_train, y_train, X_val, y_val):
+    def preprocess_and_fit(self, X_train, y_train, X_val, y_val, epochs: int = 5, batch_size: int = 32):
         # Récupérer l'ID du commit git
         git_commit = get_git_commit(repo_path="/app")
         if git_commit == "unknown":
             logger.warning("Git commit not found for MobileNetV2 run (get_git_commit returned 'unknown')")
         
         # Paramètres
-        batch_size = 32
         num_classes = 27
 
         with mlflow.start_run(run_name="mobilenetv2_training", log_system_metrics=True):
@@ -287,7 +287,7 @@ class ImageMobileNetV2Model:
                 "num_classes": 27,
                 "frozen_layers": "all",
                 "trainable_layers": 0,
-                "epochs": 3,
+                "epochs": epochs,
                 "batch_size": batch_size,
                 "optimizer": "Adam",
                 "learning_rate": 0.0005,
@@ -410,7 +410,7 @@ class ImageMobileNetV2Model:
 
             history = self.model.fit(
                 train_generator,
-                epochs=3,
+                epochs=epochs,
                 validation_data=val_generator,
                 callbacks=mobilenet_callbacks,
             )
