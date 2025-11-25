@@ -14,6 +14,9 @@ from tensorflow import keras
 import tensorflow as tf
 import logging
 from monitoring.metrics import TrainingMetrics
+# Ajout MLflow et subprocess pour les tags
+#import mlflow
+#import subprocess
 
 MODELS_DIR = os.environ.get("MODELS_DIR", "models")
 ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", "artifacts")
@@ -303,16 +306,19 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
 def main():
     overall_start_time = time.time()
     training_metrics = {}
+
     
+
     # Initialiser toutes les métriques training_in_progress à 0 pour qu'elles soient visibles dans Grafana
     metrics.training_in_progress.labels(model_type='lstm').set(0)
     metrics.training_in_progress.labels(model_type='mobilenetv2').set(0)
     metrics.training_in_progress.labels(model_type='concatenate').set(0)
     metrics.push_metrics()
-    
+
     # Notification de démarrage
     notify_training_complete("running", {"message": "Training started"})
-    
+
+   
     try:
         # Étape 1 : Chargement des données (0-10%)
         metrics.update_progress(stage=1, progress_percent=0)
