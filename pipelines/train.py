@@ -215,7 +215,7 @@ def image_train(X_train, y_train, X_val, y_val):
     image_mobilenet_model = ImageMobileNetV2Model()
     
     try:
-        history = image_mobilenet_model.preprocess_and_fit(X_train, y_train, X_val, y_val, epochs=5, batch_size=32)
+        history = image_mobilenet_model.preprocess_and_fit(X_train, y_train, X_val, y_val, epochs=2, batch_size=32)
         duration = time.time() - start_time
         
         # Enregistrer et pusher les métriques
