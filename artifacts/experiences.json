@@ -54,5 +54,29 @@
     "accuracy_lstm": null,
     "accuracy_conv": null,
     "accuracy_concat": 0.8592592592592593
+  },
+  {
+    "date": "2025-11-26T21:55:52.549659Z",
+    "git_commit": "32bec3f98efd1a7739214d2fdedc10c93de7154a",
+    "experience_id": "02749502-6931-4551-aa9a-7937916ca136",
+    "accuracy_lstm": 0.6740740537643433,
+    "accuracy_conv": null,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-26T22:02:11.010584Z",
+    "git_commit": "32bec3f98efd1a7739214d2fdedc10c93de7154a",
+    "experience_id": "83c25265-6533-4e21-9ddc-80a21662fb39",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.3955555558204651,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-26T22:03:30.934275Z",
+    "git_commit": "32bec3f98efd1a7739214d2fdedc10c93de7154a",
+    "experience_id": "960b7d06-f39b-47ff-b49c-e255682e7580",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.857037037037037
   }
 ]
