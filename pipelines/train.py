@@ -14,6 +14,9 @@ from tensorflow import keras
 import tensorflow as tf
 import logging
 from monitoring.metrics import TrainingMetrics
+# Ajout MLflow et subprocess pour les tags
+#import mlflow
+#import subprocess
 
 MODELS_DIR = os.environ.get("MODELS_DIR", "models")
 ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", "artifacts")
@@ -187,7 +190,7 @@ def text_train(X_train, y_train, X_val, y_val):
     text_lstm_model = TextLSTMModel()
     
     try:
-        history = text_lstm_model.preprocess_and_fit(X_train, y_train, X_val, y_val)
+        history = text_lstm_model.preprocess_and_fit(X_train, y_train, X_val, y_val, epochs=5, batch_size=32)
         duration = time.time() - start_time
         
         # Enregistrer et pusher les métriques
@@ -212,7 +215,7 @@ def image_train(X_train, y_train, X_val, y_val):
     image_mobilenet_model = ImageMobileNetV2Model()
     
     try:
-        history = image_mobilenet_model.preprocess_and_fit(X_train, y_train, X_val, y_val)
+        history = image_mobilenet_model.preprocess_and_fit(X_train, y_train, X_val, y_val, epochs=2, batch_size=32)
         duration = time.time() - start_time
         
         # Enregistrer et pusher les métriques
@@ -303,16 +306,19 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
 def main():
     overall_start_time = time.time()
     training_metrics = {}
+
     
+
     # Initialiser toutes les métriques training_in_progress à 0 pour qu'elles soient visibles dans Grafana
     metrics.training_in_progress.labels(model_type='lstm').set(0)
     metrics.training_in_progress.labels(model_type='mobilenetv2').set(0)
     metrics.training_in_progress.labels(model_type='concatenate').set(0)
     metrics.push_metrics()
-    
+
     # Notification de démarrage
     notify_training_complete("running", {"message": "Training started"})
-    
+
+   
     try:
         # Étape 1 : Chargement des données (0-10%)
         metrics.update_progress(stage=1, progress_percent=0)

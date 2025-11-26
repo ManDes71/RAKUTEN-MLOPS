@@ -69,7 +69,7 @@ train: ## Lancer l'entraînement CPU (mode interactif)
 	@docker-compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
 	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
 	@echo "$(GREEN)Démarrage de l'entraînement CPU...$(NC)"
-	docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
+	GIT_COMMIT=$$(git rev-parse HEAD) docker-compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
 
 train-bg: ## Lancer l'entraînement CPU en arrière-plan
 	@echo "$(GREEN)Vérification de l'infrastructure...$(NC)"
@@ -77,7 +77,7 @@ train-bg: ## Lancer l'entraînement CPU en arrière-plan
 	@docker-compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
 	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
 	@echo "$(GREEN)Démarrage de l'entraînement CPU en arrière-plan...$(NC)"
-	docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
+	GIT_COMMIT=$$(git rev-parse HEAD) docker-compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
 
 predict: ## Lancer la prédiction (mode interactif)
 	@echo "$(GREEN)Démarrage de la prédiction...$(NC)"
@@ -117,7 +117,7 @@ train-gpu: ## Lancer l'entraînement GPU (mode interactif avec logs)
 	@docker-compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
 	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
 	@echo "$(GREEN)Démarrage de l'entraînement GPU...$(NC)"
-	docker-compose --profile gpu -f $(COMPOSE_FILE) up --build --attach $(SERVICE_TRAIN_GPU)
+	GIT_COMMIT=$$(git rev-parse HEAD) docker-compose --profile gpu -f $(COMPOSE_FILE) up --build --attach $(SERVICE_TRAIN_GPU)
 
 full-stack: ## Démarrer toute l'infrastructure (monitoring + API + Redis)
 	@echo "$(GREEN)🚀 Démarrage de toute l'infrastructure...$(NC)"
@@ -153,11 +153,17 @@ train-gpu-bg: ## Lancer l'entraînement GPU en arrière-plan
 	@docker-compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
 	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
 	@echo "$(GREEN)Démarrage de l'entraînement GPU en arrière-plan...$(NC)"
-	docker-compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN_GPU)
+	GIT_COMMIT=$$(git rev-parse HEAD) docker-compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN_GPU)
 
 build-train-gpu: ## Construire uniquement l'image de training GPU
 	@echo "$(GREEN)Construction de l'image de training GPU...$(NC)"
-	docker-compose --profile gpu -f $(COMPOSE_FILE) build $(SERVICE_TRAIN_GPU)
+	GIT_COMMIT=$$(git rev-parse HEAD) docker-compose --profile gpu -f $(COMPOSE_FILE) build $(SERVICE_TRAIN_GPU)
+
+check-git-tag: ## Build traingpu image and print git commit tag from the image
+	@echo "$(GREEN)Vérification du tag git dans l'image traingpu...$(NC)"
+	@docker-compose --profile gpu -f $(COMPOSE_FILE) build $(SERVICE_TRAIN_GPU)
+	@echo "$(GREEN)Exécution d'un container temporaire pour afficher le commit git...$(NC)"
+	@docker run --rm --entrypoint python docker-traingpu:latest -c 'from src.models.train_model import get_git_commit; print(get_git_commit("/app"))'
 
 down: ## Arrêter et supprimer les conteneurs
 	@echo "$(GREEN)Arrêt du service...$(NC)"

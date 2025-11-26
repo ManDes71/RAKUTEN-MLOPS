@@ -9,7 +9,7 @@ __pycache__/
 .ipynb_checkpoints/
 *.ipynb
 .venv/
-.git/
+# .git/ (NE PAS exclure pour build MLflow tags)
 
 # Fichiers Windows Zone.Identifier
 *:Zone.Identifier

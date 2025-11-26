@@ -1,5 +1,13 @@
 FROM tensorflow/tensorflow:2.16.1-gpu
 
+# Définition des arguments pour UID/GID (optionnel, pour harmonisation)
+ARG UID=1000
+ARG GID=1000
+
+# Création du groupe et de l'utilisateur avec l'UID/GID spécifié
+RUN if ! getent group $GID >/dev/null; then groupadd -g $GID appgroup; fi && \
+    useradd -m -u $UID -g $GID appuser
+    
 WORKDIR /app
 ENV PIP_NO_CACHE_DIR=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -28,6 +36,13 @@ COPY pipelines /app/pipelines
 COPY scripts /app/scripts
 COPY src /app/src
 
+# Copie du dossier .git  pour accès aux commits
+COPY .git /app/.git
+
+# Autoriser git à accéder au repo même si l'UID ne correspond pas
+RUN git config --global --add safe.directory /app
+
+
 # Dossiers montés depuis l’hôte
 VOLUME ["/app/data", "/app/artifacts", "/app/models"]
 
@@ -35,6 +50,7 @@ VOLUME ["/app/data", "/app/artifacts", "/app/models"]
 ENV MODELS_DIR="models" \
     ARTIFACTS_DIR="artifacts"
     
-ENTRYPOINT ["python", "pipelines/train.py"]
+USER appuser
 
+ENTRYPOINT ["python", "pipelines/train.py"]
 CMD ["all"]

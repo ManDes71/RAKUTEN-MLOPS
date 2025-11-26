@@ -34,6 +34,12 @@ RUN python /tmp/setup_nltk.py && rm /tmp/setup_nltk.py
 COPY src ./src
 COPY api ./api
 
+# Copie du dossier .git  pour accès aux commits
+COPY .git /app/.git
+
+# Autoriser git à accéder au repo même si l'UID ne correspond pas
+RUN git config --global --add safe.directory /app
+
 
 # Créer un utilisateur non-root pour la sécurité
 # Ajouter l'utilisateur au groupe docker pour accès au socket (GID de l'hôte)
