@@ -8,7 +8,8 @@ SERVICE_TRAIN_GPU = traingpu
 SERVICE_PREDICT = predict
 SERVICE_TEST = test
 SERVICE_API = api
-
+SERVICE_DRIFT_MONITOR = drift-monitor
+SERVICE_DRIFT_UI = drift-ui
 # Couleurs pour l'affichage
 GREEN = \033[0;32m
 YELLOW = \033[0;33m
@@ -50,6 +51,14 @@ build-predict: ## Construire uniquement l'image de prédiction
 build-api: ## Construire uniquement l'image de l'API
 	@echo "$(GREEN)Construction de l'image de l'API...$(NC)"
 	docker compose -f $(COMPOSE_FILE) build $(SERVICE_API)
+
+build-drift-report: ## Construire uniquement l'image de Drift Monitor
+	@echo "$(GREEN)Construction de l'image de Drift Monitor...$(NC)"
+	docker compose -f $(COMPOSE_FILE) build $(SERVICE_DRIFT_MONITOR)
+
+build-drift-ui: ## Construire uniquement l'image de Drift UI
+	@echo "$(GREEN)Construction de l'image de Drift UI...$(NC)"
+	docker compose -f $(COMPOSE_FILE) build $(SERVICE_DRIFT_UI)
 
 up: ## Construire et démarrer tous les services (sauf API) en mode CPU
 	@echo "$(GREEN)Démarrage de tous les services (sauf API) en mode CPU...$(NC)"
@@ -135,17 +144,26 @@ full-stack: ## Démarrer toute l'infrastructure (monitoring + API + Redis)
 
 monitoring: ## Lancer l'infrastructure de monitoring (Prometheus, Grafana, Pushgateway, Redis)
 	@echo "$(GREEN)Démarrage de l'infrastructure de monitoring...$(NC)"
-	docker compose up -d redis mlflow prometheus pushgateway grafana node-exporter
+	docker compose up -d redis mlflow prometheus pushgateway grafana node-exporter drift-ui
 	@echo "$(GREEN)✓ Monitoring lancé !$(NC)"
 	@echo "  - Grafana: http://localhost:3000 (User: Rakuten, Pass: Ml@ps)"
 	@echo "  - Prometheus: http://localhost:9090"
 	@echo "  - Pushgateway: http://localhost:9091"
 	@echo "  - MLflow: http://localhost:5000"
 	@echo "  - Redis: localhost:6379"
+	@echo "  - Drift UI: http://localhost:8001"
 
 monitoring-stop: ## Arrêter l'infrastructure de monitoring
 	@echo "$(YELLOW)Arrêt de l'infrastructure de monitoring...$(NC)"
-	docker compose stop mlflow prometheus pushgateway grafana node-exporter
+	docker compose stop mlflow prometheus pushgateway grafana node-exporter drift-ui
+
+drift-report: ## Générer un rapport Evidently via le conteneur dédié
+	@echo "$(GREEN)Génération du rapport Evidently...$(NC)"
+	docker compose -f $(COMPOSE_FILE) run --rm $(SERVICE_DRIFT_MONITOR)
+
+drift-ui: ## Lancer (ou redémarrer) l'UI Evidently
+	@echo "$(GREEN)Démarrage de l'UI Evidently...$(NC)"
+	docker compose -f $(COMPOSE_FILE) up -d $(SERVICE_DRIFT_UI)
 
 train-gpu-bg: ## Lancer l'entraînement GPU en arrière-plan
 	@echo "$(GREEN)Vérification de l'infrastructure...$(NC)"

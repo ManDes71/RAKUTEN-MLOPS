@@ -88,6 +88,10 @@ data/preprocessed/**
 !data/preprocessed/
 !data/preprocessed/*.dvc
 !data/preprocessed/*.csv
+data/simulated_weeks/**
+!data/simulated_weeks/
+data/last_week/**
+!data/last_week/
 
 # docker-compose.yml
 # Mac OS-specific storage files
