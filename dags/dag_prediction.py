@@ -71,20 +71,13 @@ with DAG(
         python_callable=download_from_s3
     )
     
-    # Étape 2: Preprocessing
-    preprocess = BashOperator(
-        task_id='preprocess',
-        bash_command='cd /home/fdemi/Projet_MLOPS/JUIL25-CMLOPS-RAKUTEN && make preprocess'  # TODO: Ajuster le chemin si nécessaire
-    )
-    
-    
-    # Étape 3: Prédictions
+    # Étape 2: Prédictions
     predict = BashOperator(
         task_id='predict',
-        bash_command='cd /home/fdemi/Projet_MLOPS/JUIL25-CMLOPS-RAKUTEN && make predict'  # TODO: Ajuster le chemin si nécessaire
+        bash_command='make predict'  # TODO: Ajuster le chemin si nécessaire
     )
     
-    # Étape 4: Détection de drift avec Evidently
+    # Étape 3: Détection de drift avec Evidently
     drift_detection = DockerOperator(
         task_id='detect_drift',
         image=EVIDENTLY_IMAGE,
@@ -98,13 +91,13 @@ with DAG(
         ]
     )
     
-    # Étape 5: Vérifier le drift
+    # Étape 4: Vérifier le drift
     check = PythonOperator(
         task_id='check_drift',
         python_callable=check_drift
     )
     
-    # Étape 6: Déclencher le réentraînement si drift
+    # Étape 5: Déclencher le réentraînement si drift
     trigger_retraining = TriggerDagRunOperator(
         task_id='trigger_retraining',
         trigger_dag_id='retraining'
