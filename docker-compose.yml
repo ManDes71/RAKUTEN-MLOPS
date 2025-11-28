@@ -14,7 +14,6 @@ x-default-env: &default-env
   MLFLOWTRACKING_URI: http://mlflow:5000
   MLFLOW_EXPERIMENT_NAME: rakuten_classification
 
-
 networks:
   rakuten-net:
     driver: bridge
@@ -25,9 +24,9 @@ services:
     container_name: redis
     ports:
       - "6379:6379"
-    networks: [rakuten-net]
+    networks: [ rakuten-net ]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -39,19 +38,22 @@ services:
     working_dir: /app
     user: "${UID:-1000}:${GID:-1000}"
     command: >
-      sh -c "pip install --no-cache-dir mlflow[extras]==2.15.1 &&
+      sh -c "pip install --user --no-cache-dir mlflow[extras]==2.15.1 &&
+             export PATH=/tmp/.local/bin:$$PATH &&
              export MLFLOW_HOST=0.0.0.0 &&
-             mlflow server
-               --host 0.0.0.0
-               --port 5000
-               --backend-store-uri sqlite:///mlflow.db
+             mlflow server 
+               --host 0.0.0.0 
+               --port 5000 
+               --backend-store-uri sqlite:///mlflow.db 
                --default-artifact-root /app/mlruns"
     ports:
       - "5000:5000"
-    volumes: *shared-volumes 
+    volumes: *shared-volumes
     environment:
       <<: *default-env
-    networks: [rakuten-net]
+      HOME: /tmp
+      PATH: /tmp/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    networks: [ rakuten-net ]
 
   preprocess:
     build:
@@ -73,9 +75,9 @@ services:
       ARTIFACTS_DIR: /app/artifacts
       BUCKET_URL: https://mlops-project-db.s3.eu-west-1.amazonaws.com/classification_e-commerce/
       MODELS_DIR: /app/models
-    volumes: *shared-volumes  
-    networks: [rakuten-net]  
-    command: ["all"]
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+    command: [ "all" ]
     stdin_open: true
     tty: true
 
@@ -93,7 +95,7 @@ services:
       preprocess:
         condition: service_completed_successfully
       mlflow:
-        condition: service_started    
+        condition: service_started
     environment:
       <<: *default-env
       PYTHONPATH: /app:/app/src
@@ -109,10 +111,10 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL}
       API_WEBHOOK_URL: ${API_WEBHOOK_URL:-http://api:8000/webhooks/training-complete}
-    volumes: *shared-volumes 
-    networks: [rakuten-net]  
-    profiles: ["cpu"]   # lance ce service par défaut 
-    command: ["all"]
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+    profiles: [ "cpu" ] # lance ce service par défaut 
+    command: [ "all" ]
     stdin_open: true
     tty: true
 
@@ -130,7 +132,7 @@ services:
       preprocess:
         condition: service_completed_successfully
       mlflow:
-        condition: service_started  
+        condition: service_started
     environment:
       <<: *default-env
       NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
@@ -150,13 +152,13 @@ services:
       resources:
         reservations:
           devices:
-            - capabilities: ["gpu"]  
-    volumes: *shared-volumes 
-    networks: [rakuten-net] 
-    profiles: ["gpu"]   # ne se lance que si on active le profil GPU 
-    command: ["all"]
+            - capabilities: [ "gpu" ]
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+    profiles: [ "gpu" ] # ne se lance que si on active le profil GPU 
+    command: [ "all" ]
     stdin_open: true
-    tty: true  
+    tty: true
 
   predict:
     build:
@@ -180,9 +182,9 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
-    volumes: *shared-volumes 
-    networks: [rakuten-net]
-    profiles: ["cpu"]   # lance ce service par défaut 
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+    profiles: [ "cpu" ] # lance ce service par défaut 
     stdin_open: true
     tty: true
 
@@ -211,8 +213,8 @@ services:
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
     volumes: *shared-volumes
-    networks: [rakuten-net]  
-    profiles: ["cpu"]   # lance ce service par défaut 
+    networks: [ rakuten-net ]
+    profiles: [ "cpu" ] # lance ce service par défaut 
     stdin_open: true
     tty: true
 
@@ -223,7 +225,7 @@ services:
       args:
         UID: ${UID:-1000}
         GID: ${GID:-1000}
-    container_name: ml-api   
+    container_name: ml-api
     image: docker-api:latest
     user: "${UID:-1000}:${GID:-1000}"
     environment:
@@ -236,11 +238,50 @@ services:
     ports:
       - "8000:8000"
     volumes: *shared-volumes
-    networks: [rakuten-net]
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
-    profiles: ["cpu"]   # lance ce service par défaut 
+    networks: [ rakuten-net ]
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    profiles: [ "cpu" ] # lance ce service par défaut 
     stdin_open: true
     tty: true
+
+  drift-monitor:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.drift
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: docker-drift-monitor:latest
+    container_name: ml-drift-monitor
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      <<: *default-env
+      BASELINE_DIR: /app/artifacts
+      CURRENT_DIR: /app/data/last-week
+      OUTPUT_DIR: /app/artifacts/evidently_reports
+    command: [ "scripts/publish_drift_to_workspace.py", "--baseline-dir", "/app/artifacts", "--current-dir", "/app/data/last-week", "--workspace", "/app/artifacts/evidently_workspace", "--current-x", "X_week.csv", "--current-y", "Y_week.csv" ]
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+
+  drift-ui:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.drift
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: docker-drift-monitor:latest
+    container_name: ml-drift-ui
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      <<: *default-env
+      WORKSPACE_DIR: /app/artifacts/evidently_workspace
+    entrypoint: [ "evidently" ]
+    command: [ "ui", "--host", "0.0.0.0", "--port", "8001", "--workspace", "/app/artifacts/evidently_workspace" ]
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+    ports:
+      - "8001:8001"
 
   prometheus:
     image: prom/prometheus:v3.7.2
@@ -256,14 +297,13 @@ services:
       - '--storage.tsdb.retention.time=15d'
       - '--web.console.libraries=/usr/share/prometheus/console_libraries'
       - '--web.console.templates=/usr/share/prometheus/consoles'
-    networks: [rakuten-net]
+    networks: [ rakuten-net ]
     healthcheck:
-      test: ["CMD-SHELL", "(curl -fsS http://localhost:9090/-/ready 2>/dev/null || wget -q --spider http://localhost:9090/-/ready 2>/dev/null) || exit 1"]
+      test: [ "CMD-SHELL", "(curl -fsS http://localhost:9090/-/ready 2>/dev/null || wget -q --spider http://localhost:9090/-/ready 2>/dev/null) || exit 1" ]
       interval: 30s
       timeout: 5s
-      retries: 3   
+      retries: 3
     restart: unless-stopped
-   
 
   node-exporter:
     image: quay.io/prometheus/node-exporter:v1.10.2
@@ -276,10 +316,10 @@ services:
       - '--path.procfs=/host/proc'
       - '--path.sysfs=/host/sys'
       - '--collector.filesystem.ignored-mount-points=^/(sys|proc|dev|host|etc|rootfs/var/lib/docker/containers|rootfs/var/lib/docker/overlay2|rootfs/run/docker/netns|rootfs/var/lib/docker/aufs)($|/)'
-    networks: [rakuten-net]
+    networks: [ rakuten-net ]
     ports:
       - "9100:9100"
-    restart: always  
+    restart: always
 
   grafana:
     image: grafana/grafana:12.2
@@ -293,29 +333,29 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning/:/etc/grafana/provisioning/:ro
-    networks: [rakuten-net]
+    networks: [ rakuten-net ]
     depends_on:
       - prometheus
     restart: unless-stopped
   pushgateway:
     image: prom/pushgateway:v1.11.1
     container_name: pushgateway
-    networks: [rakuten-net] 
+    networks: [ rakuten-net ]
     ports:
-      - "9091:9091"                 # si tu veux y accéder depuis l'hôte
+      - "9091:9091" # si tu veux y accéder depuis l'hôte
     volumes:
-      - pushgw_data:/data          # persistance du fichier si demandé
+      - pushgw_data:/data # persistance du fichier si demandé
     command:
       - '--web.listen-address=:9091'
-      - '--web.enable-admin-api'            # utile pour management via HTTP
-      - '--persistence.file=/data/metrics.store'   # active la persistance
-      - '--persistence.interval=1m'         # fréquence d'écriture
+      - '--web.enable-admin-api' # utile pour management via HTTP
+      - '--persistence.file=/data/metrics.store' # active la persistance
+      - '--persistence.interval=1m' # fréquence d'écriture
     restart: unless-stopped
-      
 
 volumes:
   prometheus_data:
   grafana_data:
   alertmanager_data:
   pushgw_data:
-   
+
+

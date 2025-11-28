@@ -1,0 +1,6 @@
+outs:
+- md5: a2f2e4a3f48a2638376386e6a1427325.dir
+  size: 3955245
+  nfiles: 9
+  hash: md5
+  path: simulated_weeks
