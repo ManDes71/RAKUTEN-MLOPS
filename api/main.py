@@ -18,6 +18,7 @@ import base64
 import asyncio
 from pathlib import Path
 import tensorflow as tf
+import subprocess
 from tensorflow.keras.applications.vgg16 import preprocess_input
 from datetime import datetime
 
@@ -69,6 +70,65 @@ app = FastAPI(
     description="API d'inférence pour la classification e-commerce",
     version="1.0.0"
 )
+
+
+def get_git_commit_light(repo_path: str = "/app") -> str:
+    """Lightweight method to get the current git commit SHA.
+
+    Order:
+    1. Environment variable `GIT_COMMIT`
+    2. `git rev-parse HEAD` via subprocess
+    3. read `.git/HEAD` and resolve ref
+    Returns 'unknown' if not found.
+    """
+    # 1) env override
+    env_val = os.getenv("GIT_COMMIT")
+    if env_val:
+        return env_val.strip()
+
+    git_dir = Path(repo_path) / ".git"
+
+    # 2) git binary
+    try:
+        out = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo_path, stderr=subprocess.DEVNULL)
+        return out.decode("ascii").strip()
+    except Exception:
+        pass
+
+    # 3) read .git/HEAD
+    try:
+        head_file = git_dir / "HEAD"
+        if head_file.exists():
+            content = head_file.read_text().strip()
+            if content.startswith("ref: "):
+                ref_path = content.split(" ", 1)[1]
+                ref_file = git_dir / ref_path
+                if ref_file.exists():
+                    return ref_file.read_text().strip()
+                packed = git_dir / "packed-refs"
+                if packed.exists():
+                    for line in packed.read_text().splitlines():
+                        line = line.strip()
+                        if not line or line.startswith("#"):
+                            continue
+                        if " " in line:
+                            sha, ref = line.split(" ", 1)
+                            if ref == ref_path:
+                                return sha.strip()
+            else:
+                if len(content) >= 7:
+                    return content.strip()
+    except Exception:
+        pass
+
+    return "unknown"
+
+
+@app.get("/git/commit")
+def api_git_commit():
+    """Return the current git commit SHA as JSON."""
+    sha = get_git_commit_light()
+    return {"git_commit": sha}
 
 # CORS middleware
 app.add_middleware(

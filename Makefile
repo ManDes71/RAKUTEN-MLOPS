@@ -78,7 +78,7 @@ train: ## Lancer l'entraînement CPU (mode interactif)
 	@docker compose ps | grep -q "ml-api.*Up" || { echo "$(YELLOW)⚠️  API non démarrée. Lancement de l'API...$(NC)"; docker-compose up -d api; sleep 3; }
 	@echo "$(GREEN)✓ Infrastructure prête$(NC)"
 	@echo "$(GREEN)Démarrage de l'entraînement CPU...$(NC)"
-	docker compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
+	GIT_COMMIT=$$(git rev-parse HEAD) docker compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_TRAIN)
 
 train-bg: ## Lancer l'entraînement CPU en arrière-plan
 	@echo "$(GREEN)Vérification de l'infrastructure...$(NC)"

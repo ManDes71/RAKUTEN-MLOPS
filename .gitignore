@@ -111,6 +111,8 @@ data/last_week/**
 artifacts/**
 !artifacts/
 !artifacts/*.dvc
+!artifacts/experiences.json
+!artifacts/training_status.json
 
 # /models/
 .dvc/config.local

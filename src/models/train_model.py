@@ -17,8 +17,115 @@ from tensorflow.keras.preprocessing.image import img_to_array, load_img
 from sklearn.metrics import accuracy_score
 from tensorflow import keras
 import mlflow
+import subprocess
 import pickle
 import json
+import logging
+import os
+from pathlib import Path
+import uuid
+import datetime
+
+logger = logging.getLogger(__name__)
+
+
+def get_git_commit(repo_path: str = "/app") -> str:
+    """Try multiple ways to get the current git commit SHA for the repository.
+
+    Order:
+    1. Environment variable `GIT_COMMIT` (useful in CI/container overrides)
+    2. `git rev-parse HEAD` via subprocess (works when git binary available)
+    3. Read `.git/HEAD` and resolve ref manually (works when .git copied but git binary missing)
+    Returns 'unknown' on failure.
+    """
+    # 1) env override
+    env_val = os.environ.get("GIT_COMMIT")
+    if env_val:
+        return env_val.strip()
+
+    git_dir = Path(repo_path) / ".git"
+
+    # 2) try git binary
+    try:
+        out = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo_path, stderr=subprocess.STDOUT)
+        return out.decode("ascii").strip()
+    except Exception as e:
+        logger.debug(f"git rev-parse failed: {e}")
+
+    # 3) try reading .git/HEAD
+    try:
+        head_file = git_dir / "HEAD"
+        if head_file.exists():
+            content = head_file.read_text().strip()
+            if content.startswith("ref: "):
+                ref_path = content.split(" ", 1)[1]
+                ref_file = git_dir / ref_path
+                if ref_file.exists():
+                    return ref_file.read_text().strip()
+                # fallback to packed-refs
+                packed = git_dir / "packed-refs"
+                if packed.exists():
+                    for line in packed.read_text().splitlines():
+                        line = line.strip()
+                        if not line or line.startswith("#"):
+                            continue
+                        if " " in line:
+                            sha, ref = line.split(" ", 1)
+                            if ref == ref_path:
+                                return sha.strip()
+            else:
+                # HEAD directly contains a SHA
+                if len(content) >= 7:
+                    return content.strip()
+    except Exception as e:
+        logger.debug(f"Reading .git/HEAD failed: {e}")
+
+    return "unknown"
+
+
+def append_experience_entry(git_commit: str,
+                            accuracy_lstm: float | None = None,
+                            accuracy_conv: float | None = None,
+                            accuracy_concat: float | None = None,
+                            out_path: str = "artifacts/experiences.json") -> None:
+    """Append an experience entry to a cumulative JSON file.
+
+    Entry format:
+      {
+        "date": ISO8601 UTC,
+        "git_commit": "<sha>",
+        "experience_id": "<uuid4>",
+        "accuracy_lstm": float|null,
+        "accuracy_conv": float|null,
+        "accuracy_concat": float|null
+      }
+    """
+    entry = {
+        "date": datetime.datetime.utcnow().isoformat() + "Z",
+        "git_commit": git_commit,
+        "experience_id": str(uuid.uuid4()),
+        "accuracy_lstm": None if accuracy_lstm is None else float(accuracy_lstm),
+        "accuracy_conv": None if accuracy_conv is None else float(accuracy_conv),
+        "accuracy_concat": None if accuracy_concat is None else float(accuracy_concat),
+    }
+
+    out_file = Path(out_path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        if out_file.exists():
+            try:
+                data = json.loads(out_file.read_text(encoding="utf-8"))
+                if not isinstance(data, list):
+                    data = []
+            except Exception:
+                data = []
+        else:
+            data = []
+        data.append(entry)
+        out_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    except Exception as e:
+        logger.warning(f"Failed to append experience entry: {e}")
 
 
 class TextLSTMModel:
@@ -28,15 +135,23 @@ class TextLSTMModel:
         self.tokenizer = Tokenizer(num_words=max_words, oov_token="<OOV>")
         self.model = None
 
-    def preprocess_and_fit(self, X_train, y_train, X_val, y_val):
+    def preprocess_and_fit(self, X_train, y_train, X_val, y_val, epochs: int = 5, batch_size: int = 32):
+        # Récupérer l'ID du commit git
+        git_commit = get_git_commit(repo_path="/app")
+        if git_commit == "unknown":
+            logger.warning("Git commit not found for LSTM run (get_git_commit returned 'unknown')")
+       
 
         with mlflow.start_run(run_name="lstm_training", log_system_metrics=True):
+            mlflow.set_tag("git_commit", git_commit)
+           
+            # Paramètres d'entraînement (passés en argument)
             # Logger les hyperparamètres
             mlflow.log_params({
                 "max_words": self.max_words,
                 "max_sequence_length": self.max_sequence_length,
-                "epochs": 5,  # ou paramètre configurable
-                "batch_size": 32,
+                "epochs": epochs,
+                "batch_size": batch_size,
                 "optimizer": "adam",
                 "loss": "categorical_crossentropy"
             })
@@ -107,8 +222,8 @@ class TextLSTMModel:
             history = self.model.fit(
                 [train_padded_sequences],
                 tf.keras.utils.to_categorical(y_train, num_classes=27),
-                epochs=5,
-                batch_size=32,
+                epochs=epochs,
+                batch_size=batch_size,
                 validation_data=(
                     [val_padded_sequences],
                     tf.keras.utils.to_categorical(y_val, num_classes=27),
@@ -134,25 +249,45 @@ class TextLSTMModel:
             mlflow.log_artifact("models/best_lstm_model.h5")
             
             # Retourner l'historique pour le monitoring
+            # Enregistrer l'expérience cumulée (date, commit, id, accuracy LSTM)
+            lstm_acc = None
+            try:
+                vals = history.history.get("val_accuracy") or history.history.get("accuracy")
+                if vals:
+                    lstm_acc = float(vals[-1])
+            except Exception:
+                lstm_acc = None
+
+            try:
+                append_experience_entry(git_commit=git_commit, accuracy_lstm=lstm_acc)
+            except Exception:
+                logger.warning("Failed to write experience entry for LSTM run")
+
             return history
 
 class ImageMobileNetV2Model:
     def __init__(self):
         self.model = None
 
-    def preprocess_and_fit(self, X_train, y_train, X_val, y_val):
+    def preprocess_and_fit(self, X_train, y_train, X_val, y_val, epochs: int = 5, batch_size: int = 32):
+        # Récupérer l'ID du commit git
+        git_commit = get_git_commit(repo_path="/app")
+        if git_commit == "unknown":
+            logger.warning("Git commit not found for MobileNetV2 run (get_git_commit returned 'unknown')")
+        
         # Paramètres
-        batch_size = 32
         num_classes = 27
 
         with mlflow.start_run(run_name="mobilenetv2_training", log_system_metrics=True):
+            mlflow.set_tag("git_commit", git_commit)
+           
             mlflow.log_params({
                 "base_model": "MobileNetV2",
                 "input_shape": (224, 224, 3),
                 "num_classes": 27,
                 "frozen_layers": "all",
                 "trainable_layers": 0,
-                "epochs": 1,
+                "epochs": epochs,
                 "batch_size": batch_size,
                 "optimizer": "Adam",
                 "learning_rate": 0.0005,
@@ -275,7 +410,7 @@ class ImageMobileNetV2Model:
 
             history = self.model.fit(
                 train_generator,
-                epochs=1,
+                epochs=epochs,
                 validation_data=val_generator,
                 callbacks=mobilenet_callbacks,
             )
@@ -309,6 +444,28 @@ class ImageMobileNetV2Model:
             mlflow.log_artifact("models/best_mobilenetv2_model.h5")
             
             # Retourner l'historique pour le monitoring
+            # Enregistrer l'expérience cumulée (date, commit, id, accuracy conv)
+            conv_acc = None
+            try:
+                vals = history.history.get("val_accuracy") or history.history.get("accuracy")
+                if vals:
+                    conv_acc = float(vals[-1])
+            except Exception:
+                conv_acc = None
+
+            # si evaluate a donné une valeur, la prendre si disponible
+            try:
+                eval_res = locals().get("eval_res")
+                if conv_acc is None and isinstance(eval_res, (list, tuple)) and len(eval_res) >= 2:
+                    conv_acc = float(eval_res[1])
+            except Exception:
+                pass
+
+            try:
+                append_experience_entry(git_commit=git_commit, accuracy_conv=conv_acc)
+            except Exception:
+                logger.warning("Failed to write experience entry for MobileNetV2 run")
+
             return history
 
 
@@ -327,8 +484,16 @@ class concatenate:
     def predict(
         self, X_train, y_train, new_samples_per_class=50, max_sequence_length=10
     ):
+        # Récupérer l'ID du commit git
+        git_commit = get_git_commit(repo_path="/app")
+        if git_commit == "unknown":
+            logger.warning("Git commit not found for ensemble_prediction run (get_git_commit returned 'unknown')")
         
+        
+
         with mlflow.start_run(run_name="ensemble_prediction", log_system_metrics=True):
+            mlflow.set_tag("git_commit", git_commit)
+           
             # Logger les hyperparamètres
             mlflow.log_params({
                 "new_samples_per_class": new_samples_per_class,
@@ -403,8 +568,13 @@ class concatenate:
             return lstm_proba, mobilenetv2_proba, new_y_train
 
     def optimize(self, lstm_proba, mobilenetv2_proba, y_train):
-
+        # Récupérer l'ID du commit git
+        git_commit = get_git_commit(repo_path="/app")
+        if git_commit == "unknown":
+            logger.warning("Git commit not found for ensemble_optimization run (get_git_commit returned 'unknown')")
         with mlflow.start_run(run_name="ensemble_optimization", nested=True, log_system_metrics=True):
+            mlflow.set_tag("git_commit", git_commit)
+           
             # Logger les hyperparamètres d'optimisation
             mlflow.log_params({
                 "optimization_method": "grid_search",
@@ -447,5 +617,11 @@ class concatenate:
                     mlflow.log_dict(weights_dict, "optimal_ensemble_weights.json")
             except Exception:
                 pass    
+
+            # Enregistrer l'expérience cumulée (date, commit, id, accuracy concatenation)
+            try:
+                append_experience_entry(git_commit=git_commit, accuracy_concat=best_accuracy)
+            except Exception:
+                logger.warning("Failed to write experience entry for ensemble optimization")
 
             return best_weights
