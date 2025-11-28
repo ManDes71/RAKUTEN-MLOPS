@@ -87,18 +87,22 @@ def append_experience_entry(git_commit: str,
                             accuracy_lstm: float | None = None,
                             accuracy_conv: float | None = None,
                             accuracy_concat: float | None = None,
+                            epochs: int | None = None,
+                            batch_size: int | None = None,
                             out_path: str = "artifacts/experiences.json") -> None:
     """Append an experience entry to a cumulative JSON file.
 
-    Entry format:
-      {
-        "date": ISO8601 UTC,
-        "git_commit": "<sha>",
-        "experience_id": "<uuid4>",
-        "accuracy_lstm": float|null,
-        "accuracy_conv": float|null,
-        "accuracy_concat": float|null
-      }
+        Entry format:
+            {
+                "date": ISO8601 UTC,
+                "git_commit": "<sha>",
+                "experience_id": "<uuid4>",
+                "accuracy_lstm": float|null,
+                "accuracy_conv": float|null,
+                "accuracy_concat": float|null,
+                "epochs": int|null,
+                "batch_size": int|null
+            }
     """
     entry = {
         "date": datetime.datetime.utcnow().isoformat() + "Z",
@@ -107,6 +111,8 @@ def append_experience_entry(git_commit: str,
         "accuracy_lstm": None if accuracy_lstm is None else float(accuracy_lstm),
         "accuracy_conv": None if accuracy_conv is None else float(accuracy_conv),
         "accuracy_concat": None if accuracy_concat is None else float(accuracy_concat),
+        "epochs": None if epochs is None else int(epochs),
+        "batch_size": None if batch_size is None else int(batch_size),
     }
 
     out_file = Path(out_path)
@@ -144,6 +150,12 @@ class TextLSTMModel:
 
         with mlflow.start_run(run_name="lstm_training", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
+            # Tag epochs and batch_size for traceability
+            try:
+                mlflow.set_tag("epochs", str(epochs))
+                mlflow.set_tag("batch_size", str(batch_size))
+            except Exception:
+                logger.debug("Failed to set epochs/batch_size tags for LSTM")
            
             # Paramètres d'entraînement (passés en argument)
             # Logger les hyperparamètres
@@ -259,7 +271,7 @@ class TextLSTMModel:
                 lstm_acc = None
 
             try:
-                append_experience_entry(git_commit=git_commit, accuracy_lstm=lstm_acc)
+                append_experience_entry(git_commit=git_commit, accuracy_lstm=lstm_acc, epochs=epochs, batch_size=batch_size)
             except Exception:
                 logger.warning("Failed to write experience entry for LSTM run")
 
@@ -280,6 +292,12 @@ class ImageMobileNetV2Model:
 
         with mlflow.start_run(run_name="mobilenetv2_training", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
+            # Tag epochs and batch_size for traceability
+            try:
+                mlflow.set_tag("epochs", str(epochs))
+                mlflow.set_tag("batch_size", str(batch_size))
+            except Exception:
+                logger.debug("Failed to set epochs/batch_size tags for MobileNetV2")
            
             mlflow.log_params({
                 "base_model": "MobileNetV2",
@@ -462,7 +480,7 @@ class ImageMobileNetV2Model:
                 pass
 
             try:
-                append_experience_entry(git_commit=git_commit, accuracy_conv=conv_acc)
+                append_experience_entry(git_commit=git_commit, accuracy_conv=conv_acc, epochs=epochs, batch_size=batch_size)
             except Exception:
                 logger.warning("Failed to write experience entry for MobileNetV2 run")
 

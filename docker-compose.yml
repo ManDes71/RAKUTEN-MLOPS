@@ -34,18 +34,25 @@ services:
     restart: unless-stopped
 
   mlflow:
-    image: python:3.10-slim
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: docker-mlflow:local
     container_name: mlflow
     working_dir: /app
     user: "${UID:-1000}:${GID:-1000}"
-    command: >
-      sh -c "pip install --no-cache-dir mlflow[extras]==2.15.1 &&
-             export MLFLOW_HOST=0.0.0.0 &&
-             mlflow server
-               --host 0.0.0.0
-               --port 5000
-               --backend-store-uri sqlite:///mlflow.db
-               --default-artifact-root /app/mlruns"
+    command:
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "5000"
+      - "--backend-store-uri"
+      - "sqlite:///mlflow.db"
+      - "--default-artifact-root"
+      - "/app/mlruns"
     ports:
       - "5000:5000"
     volumes: *shared-volumes 
@@ -263,6 +270,8 @@ services:
       timeout: 5s
       retries: 3   
     restart: unless-stopped
+
+  # removed mlflow-proxy; mlflow will be published directly on :5000
    
 
   node-exporter:
