@@ -28,6 +28,18 @@ import datetime
 
 logger = logging.getLogger(__name__)
 
+# Ensure MLflow client points to tracking server if env var is set
+try:
+    _mlflow_uri = os.environ.get("MLFLOW_TRACKING_URI") or os.environ.get("MLFLOWTRACKING_URI")
+    if _mlflow_uri:
+        try:
+            mlflow.set_tracking_uri(_mlflow_uri)
+            logger.info(f"MLflow tracking URI set to {_mlflow_uri}")
+        except Exception as _e:
+            logger.debug(f"Failed to set mlflow tracking uri: {_e}")
+except Exception:
+    pass
+
 
 def get_git_commit(repo_path: str = "/app") -> str:
     """Try multiple ways to get the current git commit SHA for the repository.
@@ -148,6 +160,7 @@ class TextLSTMModel:
             logger.warning("Git commit not found for LSTM run (get_git_commit returned 'unknown')")
        
 
+        mlflow.set_experiment("rakuten_classification")
         with mlflow.start_run(run_name="lstm_training", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
             # Tag epochs and batch_size for traceability
@@ -290,6 +303,7 @@ class ImageMobileNetV2Model:
         # Paramètres
         num_classes = 27
 
+        mlflow.set_experiment("rakuten_classification")
         with mlflow.start_run(run_name="mobilenetv2_training", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
             # Tag epochs and batch_size for traceability
@@ -508,7 +522,7 @@ class concatenate:
             logger.warning("Git commit not found for ensemble_prediction run (get_git_commit returned 'unknown')")
         
         
-
+        mlflow.set_experiment("rakuten_classification")
         with mlflow.start_run(run_name="ensemble_prediction", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
            

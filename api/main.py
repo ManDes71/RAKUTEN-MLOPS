@@ -257,6 +257,56 @@ async def health_check():
         version="1.0.0"
     )
 
+
+# ----------------- Experiments endpoints -----------------
+class ExperienceItem(BaseModel):
+    date: Optional[str]
+    git_commit: Optional[str]
+    experience_id: Optional[str]
+    accuracy_lstm: Optional[float] = None
+    accuracy_conv: Optional[float] = None
+    accuracy_concat: Optional[float] = None
+    epochs: Optional[int] = None
+    batch_size: Optional[int] = None
+
+
+def _load_experiences_file() -> list:
+    path = Path(ARTIFACTS_DIR) / "experiences.json"
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text())
+        if isinstance(data, list):
+            return data
+        return []
+    except Exception as e:
+        logger.error(f"Failed to read experiences.json: {e}")
+        return []
+
+
+@app.get("/experiences", response_model=List[ExperienceItem])
+async def list_experiences(limit: Optional[int] = 100):
+    """Retourne la liste des expériences enregistrées (triée par date desc)."""
+    data = await asyncio.to_thread(_load_experiences_file)
+    # Try to sort by date if available
+    try:
+        data_sorted = sorted(data, key=lambda x: x.get("date") or "", reverse=True)
+    except Exception:
+        data_sorted = data
+    if limit is not None:
+        data_sorted = data_sorted[: int(limit)]
+    return data_sorted
+
+
+@app.get("/experiences/{experience_id}", response_model=ExperienceItem)
+async def get_experience(experience_id: str):
+    """Retourne le détail d'une expérience par `experience_id`."""
+    data = await asyncio.to_thread(_load_experiences_file)
+    for item in data:
+        if item.get("experience_id") == experience_id:
+            return item
+    raise HTTPException(status_code=404, detail="Experience not found")
+
 @app.post("/predict/text", response_model=PredictionResponse)
 async def predict_text(
     text: str = Form(...),
