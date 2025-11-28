@@ -7,11 +7,16 @@ import pandas as pd
 import mlflow
 import os
 
-# TODO: Configurer ces variables
+# Configuration - À adapter selon l'environnement EC2
 S3_BUCKET = "mlops-dvc-s3store"  # Nom du bucket S3
 S3_PREFIX = "last_weeks/"
-MLFLOW_TRACKING_URI = "http://YOUR_MLFLOW_SERVER:5000"  # URL MLflow
-GIT_REPO_PATH = "/path/to/your/repo"  # Chemin du repo Git
+S3_REGION = "eu-north-1"
+MLFLOW_EXPERIMENT_NAME = "rakuten_classification"
+
+# Chemins sur l'EC2 (à adapter selon votre installation)
+PROJECT_DIR = os.getenv("AIRFLOW_PROJECT_DIR", "/home/ubuntu/JUIL25-CMLOPS-RAKUTEN")
+TRAINING_DIR = os.path.join(PROJECT_DIR, "data/training_temp")
+MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5000")
 
 default_args = {
     'owner': 'fdemi',
@@ -21,37 +26,38 @@ default_args = {
 
 def download_data():
     """Télécharge les nouvelles données et l'historique depuis S3"""
-    s3 = boto3.client('s3')
-    os.makedirs('/tmp/training/new', exist_ok=True)
-    os.makedirs('/tmp/training/historical', exist_ok=True)
+    s3 = boto3.client('s3', region_name=S3_REGION)
+    os.makedirs(os.path.join(TRAINING_DIR, 'new'), exist_ok=True)
+    os.makedirs(os.path.join(TRAINING_DIR, 'historical'), exist_ok=True)
     
     # Télécharger nouvelles données preprocessées
     response = s3.list_objects_v2(Bucket=S3_BUCKET, Prefix=S3_PREFIX)
     for obj in response.get('Contents', []):
         filename = obj['Key'].split('/')[-1]
         if filename.endswith('.csv') and 'historical' not in obj['Key']:
-            s3.download_file(S3_BUCKET, obj['Key'], f'/tmp/training/new/{filename}')
+            s3.download_file(S3_BUCKET, obj['Key'], os.path.join(TRAINING_DIR, 'new', filename))
     
     # Télécharger données historiques
     s3.download_file(
         S3_BUCKET,
         'preprocessed/historical/training_data.csv',
-        '/tmp/training/historical/training_data.csv'
+        os.path.join(TRAINING_DIR, 'historical', 'training_data.csv')
     )
     print("Données téléchargées")
 
 def concat_data():
     """Concatène les nouvelles données avec l'historique"""
     # Charger historique
-    df_historical = pd.read_csv('/tmp/training/historical/training_data.csv')
+    df_historical = pd.read_csv(os.path.join(TRAINING_DIR, 'historical', 'training_data.csv'))
     
     # Charger nouvelles données
-    new_files = [f'/tmp/training/new/{f}' for f in os.listdir('/tmp/training/new') if f.endswith('.csv')]
+    new_dir = os.path.join(TRAINING_DIR, 'new')
+    new_files = [os.path.join(new_dir, f) for f in os.listdir(new_dir) if f.endswith('.csv')]
     df_new = pd.concat([pd.read_csv(f) for f in new_files], ignore_index=True)
     
     # Concaténer
     df_combined = pd.concat([df_historical, df_new], ignore_index=True)
-    df_combined.to_csv('/tmp/training/combined_data.csv', index=False)
+    df_combined.to_csv(os.path.join(TRAINING_DIR, 'combined_data.csv'), index=False)
     
     print(f"Données concaténées: {len(df_combined)} lignes")
 
@@ -61,7 +67,7 @@ def compare_models():
     client = mlflow.tracking.MlflowClient()
     
     # Récupérer dernier run (nouveau modèle)
-    experiment = client.get_experiment_by_name("default")
+    experiment = client.get_experiment_by_name(MLFLOW_EXPERIMENT_NAME)
     runs = client.search_runs(experiment.experiment_id, order_by=["start_time DESC"], max_results=1)
     # new_f1 = runs[0].data.metrics.get('f1_score_macro', 0)
     new_f1 = runs[0].data.metrics.get('f1_score_weighted', 0)
@@ -86,9 +92,9 @@ def compare_models():
 
 def upload_combined_data():
     """Upload le dataset combiné vers S3 comme nouvel historique"""
-    s3 = boto3.client('s3')
+    s3 = boto3.client('s3', region_name=S3_REGION)
     s3.upload_file(
-        '/tmp/training/combined_data.csv',
+        os.path.join(TRAINING_DIR, 'combined_data.csv'),
         S3_BUCKET,
         'preprocessed/historical/training_data.csv'
     )
@@ -118,7 +124,8 @@ with DAG(
     # Étape 3: Entraîner le modèle
     train = BashOperator(
         task_id='train_model',
-        bash_command=f'cd {GIT_REPO_PATH} && make train'
+        bash_command=f'cd {PROJECT_DIR} && make train-gpu',
+        env={'PATH': '/usr/local/bin:/usr/bin:/bin'}
     )
     
     # Étape 4: Comparer les modèles
@@ -130,7 +137,7 @@ with DAG(
     # Étape 5a: Versioning avec DVC (si modèle validé)
     dvc_add = BashOperator(
         task_id='version_with_dvc',
-        bash_command=f'cd {GIT_REPO_PATH} && dvc add models/model.pkl && dvc push'
+        bash_command=f'cd {PROJECT_DIR} && dvc add models/*.h5 models/*.pkl && dvc push'
     )
     
     # Étape 5b: Skip si modèle pas assez bon
@@ -143,8 +150,8 @@ with DAG(
     git_commit = BashOperator(
         task_id='git_commit',
         bash_command=f'''
-            cd {GIT_REPO_PATH} && \
-            git add models/model.pkl.dvc .dvc/config && \
+            cd {PROJECT_DIR} && \
+            git add models/*.dvc .dvc/config && \
             git commit -m "chore: update model after retraining" && \
             git push origin main
         '''

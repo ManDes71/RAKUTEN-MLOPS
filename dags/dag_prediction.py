@@ -8,10 +8,16 @@ import boto3
 import json
 import os
 
-# TODO: Configurer ces variables
+# Configuration - À adapter selon l'environnement EC2
 S3_BUCKET = "mlops-dvc-s3store"  # Nom du bucket S3
 S3_PREFIX = "last_weeks/"
-EVIDENTLY_IMAGE = "evidently-drift:latest"  # Image Docker
+S3_REGION = "eu-north-1"
+
+# Chemins sur l'EC2 (à adapter selon votre installation)
+PROJECT_DIR = os.getenv("AIRFLOW_PROJECT_DIR", "/home/ubuntu/JUIL25-CMLOPS-RAKUTEN")
+DATA_DIR = os.path.join(PROJECT_DIR, "data/last-week")
+ARTIFACTS_DIR = os.path.join(PROJECT_DIR, "artifacts")
+REPORTS_DIR = os.path.join(ARTIFACTS_DIR, "evidently_reports")
 
 default_args = {
     'owner': 'fdemi',
@@ -20,11 +26,10 @@ default_args = {
 }
 
 def download_from_s3():
-    """Télécharge uniquement les fichiers CSV nouveaux depuis S3 vers /tmp/raw/"""
+    """Télécharge uniquement les fichiers CSV nouveaux depuis S3 vers data/last-week/"""
     
-    s3 = boto3.client('s3', region_name="eu-north-1")
-    local_dir = '/tmp/raw'
-    os.makedirs(local_dir, exist_ok=True)
+    s3 = boto3.client('s3', region_name=S3_REGION)
+    os.makedirs(DATA_DIR, exist_ok=True)
 
     response = s3.list_objects_v2(Bucket=S3_BUCKET, Prefix=S3_PREFIX)
 
@@ -34,25 +39,57 @@ def download_from_s3():
         if not filename.endswith('.csv'):
             continue
         
-        local_path = os.path.join(local_dir, filename)
+        local_path = os.path.join(DATA_DIR, filename)
 
-        # Vérifie si le fichier est déjà présent localement
         if os.path.exists(local_path):
             print(f"⏭️ Déjà présent, ignoré : {filename}")
             continue
         
-        # Téléchargement si non existant
         s3.download_file(S3_BUCKET, obj['Key'], local_path)
         print(f"📥 Téléchargé : {filename}")
 
 
 def check_drift():
-    """Lit le rapport de drift et décide si on déclenche le réentraînement"""
-    with open('/tmp/drift_output/drift_report.json', 'r') as f:     # TODO: Ajuster le chemin
-        report = json.load(f)
+    """Lit le dernier rapport de drift et décide si on déclenche le réentraînement"""
+    from pathlib import Path
     
-    drift_detected = report.get('drift_detected', False)
-    print(f"Drift détecté: {drift_detected}")
+    # Trouver le dernier rapport généré
+    reports_dir = Path(REPORTS_DIR)
+    
+    if not reports_dir.exists():
+        print("⚠️ Aucun rapport de drift trouvé")
+        return 'end'
+    
+    # Récupérer le dossier le plus récent (timestamp)
+    report_dirs = sorted([d for d in reports_dir.iterdir() if d.is_dir()], reverse=True)
+    
+    if not report_dirs:
+        print("⚠️ Aucun dossier de rapport trouvé")
+        return 'end'
+    
+    latest_report_dir = report_dirs[0]
+    summary_file = latest_report_dir / 'summary.json'
+    
+    if not summary_file.exists():
+        print(f"⚠️ Fichier summary.json non trouvé dans {latest_report_dir}")
+        return 'end'
+    
+    # Lire le fichier summary.json généré par Evidently
+    with open(summary_file, 'r') as f:
+        summary = json.load(f)
+    
+    # Vérifier le drift (target_drift ou data_drift)
+    target_drift_detected = summary.get('target_drift', {}).get('drift_detected', False)
+    dataset_drift_detected = summary.get('data_drift', {}).get('dataset_drift', False)
+    status = summary.get('status', 'unknown')
+    
+    drift_detected = target_drift_detected or dataset_drift_detected or (status == 'alert')
+    
+    print(f"📊 Rapport analysé: {latest_report_dir.name}")
+    print(f"   Target drift: {target_drift_detected}")
+    print(f"   Dataset drift: {dataset_drift_detected}")
+    print(f"   Status: {status}")
+    print(f"🔍 Drift détecté: {drift_detected}")
     
     return 'trigger_retraining' if drift_detected else 'end'
 
@@ -74,21 +111,14 @@ with DAG(
     # Étape 2: Prédictions
     predict = BashOperator(
         task_id='predict',
-        bash_command='make predict'  # TODO: Ajuster le chemin si nécessaire
+        bash_command=f'cd {PROJECT_DIR} && make predict',
+        env={'PATH': '/usr/local/bin:/usr/bin:/bin'}
     )
     
     # Étape 3: Détection de drift avec Evidently
-    drift_detection = DockerOperator(
+    drift_detection = BashOperator(
         task_id='detect_drift',
-        image=EVIDENTLY_IMAGE,
-        api_version='auto',
-        auto_remove=True,
-        docker_url='unix://var/run/docker.sock',
-        mounts=[
-            {'source': '/tmp/predictions', 'target': '/data/predictions', 'type': 'bind'},
-            {'source': '/tmp/reference', 'target': '/data/reference', 'type': 'bind'},
-            {'source': '/tmp/drift_output', 'target': '/data/output', 'type': 'bind'}
-        ]
+        bash_command=f'cd {PROJECT_DIR} && make drift-report'
     )
     
     # Étape 4: Vérifier le drift
@@ -110,5 +140,5 @@ with DAG(
     )
     
     # Définir l'ordre des tâches
-    download >> preprocess >> predict >> drift_detection >> check
+    download >> predict >> drift_detection >> check
     check >> [trigger_retraining, end]
