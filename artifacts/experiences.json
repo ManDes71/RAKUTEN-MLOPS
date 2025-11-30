@@ -660,5 +660,35 @@
     "accuracy_concat": 0.6785185185185185,
     "epochs": null,
     "batch_size": null
+  },
+  {
+    "date": "2025-11-30T13:23:06.235852Z",
+    "git_commit": "1300f206df4c185bd937f36a5fe6b4d8db9997be",
+    "experience_id": "c2d732fb-675a-4c11-a9be-772e8586c143",
+    "accuracy_lstm": 0.6903703808784485,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 3,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T13:29:29.520576Z",
+    "git_commit": "1300f206df4c185bd937f36a5fe6b4d8db9997be",
+    "experience_id": "2dddecb8-218b-4c4d-942c-a3d69b7eac5d",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.40666666626930237,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T13:31:55.973231Z",
+    "git_commit": "1300f206df4c185bd937f36a5fe6b4d8db9997be",
+    "experience_id": "c3020f55-b836-4ada-b67c-b7462441a665",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.6940740740740741,
+    "epochs": null,
+    "batch_size": null
   }
 ]
