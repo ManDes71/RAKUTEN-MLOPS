@@ -1,8 +1,8 @@
-from fastapi import Form
+from fastapi import Form, Query
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse 
 from pydantic import BaseModel
 from typing import Optional
 from typing import List, Optional, Dict, Any
@@ -72,7 +72,7 @@ app = FastAPI(
 )
 
 
-def get_git_commit_light(repo_path: str = "/app") -> str:
+def get_git_commit_light(repo_path: str = None) -> str:
     """Lightweight method to get the current git commit SHA.
 
     Order:
@@ -85,6 +85,10 @@ def get_git_commit_light(repo_path: str = "/app") -> str:
     env_val = os.getenv("GIT_COMMIT")
     if env_val:
         return env_val.strip()
+
+    # 0) repo_path: priorité paramètre, sinon variable d'env, sinon fallback
+    if repo_path is None:
+        repo_path = os.getenv("REPO_PATH", "/app")
 
     git_dir = Path(repo_path) / ".git"
 
@@ -124,10 +128,17 @@ def get_git_commit_light(repo_path: str = "/app") -> str:
     return "unknown"
 
 
+
+
+
 @app.get("/git/commit")
-def api_git_commit():
-    """Return the current git commit SHA as JSON."""
-    sha = get_git_commit_light()
+def api_git_commit(repo_path: Optional[str] = Query(None, description="Chemin du dépôt git (optionnel, debug)", alias="repo_path")):
+    """Return the current git commit SHA as JSON.
+    - Utilise le paramètre de requête ?repo_path=... si fourni
+    - Sinon REPO_PATH (variable d'env)
+    - Sinon /app (fallback)
+    """
+    sha = get_git_commit_light(repo_path=repo_path)
     return {"git_commit": sha}
 
 # CORS middleware

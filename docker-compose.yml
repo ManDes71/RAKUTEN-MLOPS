@@ -162,7 +162,7 @@ services:
     volumes: *shared-volumes 
     networks: [rakuten-net] 
     profiles: ["gpu"]   # ne se lance que si on active le profil GPU 
-    command: ["all", "--lstm-epochs", "3", "--lstm-batch-size", "32", "--image-epochs", "2", "--image-batch-size", "32"]
+    command: ["all", "--lstm-epochs", "4", "--lstm-batch-size", "32", "--image-epochs", "3", "--image-batch-size", "32"]
     stdin_open: true
     tty: true  
 
@@ -218,7 +218,16 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
-    volumes: *shared-volumes
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
+      - ./scripts:/app/scripts
+      - ./logs:/app/logs
+      - ./api:/app/api
+      - ./mlruns:/app/mlruns
+      - ./mlflow.db:/app/mlflow.db
+      - ./.git:/app/.git
     networks: [rakuten-net]  
     profiles: ["cpu"]   # lance ce service par défaut 
     stdin_open: true
@@ -243,7 +252,16 @@ services:
       ARTIFACTS_DIR: /app/artifacts
     ports:
       - "8000:8000"
-    volumes: *shared-volumes
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
+      - ./scripts:/app/scripts
+      - ./logs:/app/logs
+      - ./api:/app/api
+      - ./mlruns:/app/mlruns
+      - ./mlflow.db:/app/mlflow.db
+      - ./.git:/app/.git
     networks: [rakuten-net]
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
     profiles: ["cpu"]   # lance ce service par défaut 
