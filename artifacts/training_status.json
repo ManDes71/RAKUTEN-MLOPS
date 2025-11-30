@@ -1,11 +1,11 @@
 {
   "status": "completed",
-  "timestamp": "2025-11-28T12:13:55.698632",
+  "timestamp": "2025-11-30T08:38:08.331295",
   "metrics": {
-    "lstm_accuracy": 0.678518533706665,
-    "mobilenetv2_accuracy": 0.4037036895751953,
-    "concatenate_accuracy": 0.6925925925925925,
-    "total_duration": 644.2578375339508,
+    "lstm_accuracy": 0.6733333468437195,
+    "mobilenetv2_accuracy": 0.3992592692375183,
+    "concatenate_accuracy": 0.6881481481481482,
+    "total_duration": 607.8322620391846,
     "step": "all"
   },
   "error": null
