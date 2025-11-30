@@ -450,5 +450,65 @@
     "accuracy_concat": 0.8525925925925926,
     "epochs": null,
     "batch_size": null
+  },
+  {
+    "date": "2025-11-30T08:52:34.953063Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "feeb856d-abcf-4df9-a5ac-92dc9d571973",
+    "accuracy_lstm": 0.6740740537643433,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T08:59:02.437754Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "94f0b853-92e6-45c6-9960-5271e6ba77d6",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.43259260058403015,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T09:00:27.945596Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "be45823b-a1b3-4133-a31a-f21af4c1342b",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8414814814814815,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T09:13:52.365277Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "eb05176c-decb-4935-b301-336ba7c29440",
+    "accuracy_lstm": 0.6666666865348816,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T09:28:42.354701Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "042321b5-5dc1-46f0-b4af-a768e8aafcb2",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.44370371103286743,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T09:30:07.854054Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "43ed49de-ad42-4314-b3ae-22eb6e493558",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.9118518518518518,
+    "epochs": null,
+    "batch_size": null
   }
 ]

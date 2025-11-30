@@ -120,7 +120,7 @@ services:
     volumes: *shared-volumes 
     networks: [rakuten-net]  
     profiles: ["cpu"]   # lance ce service par défaut 
-    command: ["all"]
+    command: ["all", "--lstm-epochs", "5", "--lstm-batch-size", "32", "--image-epochs", "5", "--image-batch-size", "32"]
     stdin_open: true
     tty: true
 
@@ -162,7 +162,7 @@ services:
     volumes: *shared-volumes 
     networks: [rakuten-net] 
     profiles: ["gpu"]   # ne se lance que si on active le profil GPU 
-    command: ["all"]
+    command: ["all", "--lstm-epochs", "5", "--lstm-batch-size", "32", "--image-epochs", "5", "--image-batch-size", "32"]
     stdin_open: true
     tty: true  
 
