@@ -240,7 +240,7 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
 
         model_concatenate = concatenate(tokenizer, lstm, mobilenet)
         lstm_proba, mobilenet_proba, new_y_train = model_concatenate.predict(X_train, y_train)
-        best_weights = model_concatenate.optimize(lstm_proba, mobilenet_proba, new_y_train)
+        best_weights = model_concatenate.optimize(lstm_proba, mobilenet_proba, new_y_train, X_val, y_val)
         
         # Calculer l'accuracy sur les données de validation si disponibles
         val_accuracy = None
@@ -264,6 +264,7 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
         # Enregistrer l'accuracy si disponible
         if val_accuracy is not None:
             metrics.validation_accuracy.labels(model_type='concatenate').set(val_accuracy)
+            print(f"Enregistrement concatenate  accuracy: {val_accuracy:.4f}")
         
         # Marquer la fin de l'entraînement concatenate
         metrics.training_in_progress.labels(model_type='concatenate').set(0)
@@ -364,6 +365,7 @@ def main():
             
             concatenate_train(MODELS_DIR, X_train, y_train, X_val, y_val)
             # Récupérer les métriques concatenate depuis le système de monitoring
+            print(f"metrics.get_validation_accuracy('concatenate'): {metrics.get_validation_accuracy('concatenate'):.4f}")
             training_metrics["concatenate_accuracy"] = metrics.get_validation_accuracy("concatenate")
             
             metrics.update_progress(stage=4, progress_percent=95)
