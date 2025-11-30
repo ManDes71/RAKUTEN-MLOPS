@@ -162,7 +162,7 @@ services:
     volumes: *shared-volumes 
     networks: [rakuten-net] 
     profiles: ["gpu"]   # ne se lance que si on active le profil GPU 
-    command: ["all", "--lstm-epochs", "5", "--lstm-batch-size", "32", "--image-epochs", "5", "--image-batch-size", "32"]
+    command: ["all", "--lstm-epochs", "6", "--lstm-batch-size", "32", "--image-epochs", "4", "--image-batch-size", "32"]
     stdin_open: true
     tty: true  
 
