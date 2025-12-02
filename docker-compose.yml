@@ -219,7 +219,6 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
-<<<<<<< HEAD
     volumes:
       - ./data:/app/data
       - ./artifacts:/app/artifacts
@@ -232,11 +231,6 @@ services:
       - ./.git:/app/.git
     networks: [rakuten-net]  
     profiles: ["cpu"]   # lance ce service par défaut 
-=======
-    volumes: *shared-volumes
-    networks: [ rakuten-net ]
-    profiles: [ "cpu" ] # lance ce service par défaut 
->>>>>>> main
     stdin_open: true
     tty: true
 
@@ -259,7 +253,6 @@ services:
       ARTIFACTS_DIR: /app/artifacts
     ports:
       - "8000:8000"
-<<<<<<< HEAD
     volumes:
       - ./data:/app/data
       - ./artifacts:/app/artifacts
@@ -273,12 +266,6 @@ services:
     networks: [rakuten-net]
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
     profiles: ["cpu"]   # lance ce service par défaut 
-=======
-    volumes: *shared-volumes
-    networks: [ rakuten-net ]
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
-    profiles: [ "cpu" ] # lance ce service par défaut 
->>>>>>> main
     stdin_open: true
     tty: true
 
@@ -342,12 +329,9 @@ services:
       timeout: 5s
       retries: 3
     restart: unless-stopped
-<<<<<<< HEAD
 
   # removed mlflow-proxy; mlflow will be published directly on :5000
    
-=======
->>>>>>> main
 
   node-exporter:
     image: quay.io/prometheus/node-exporter:v1.10.2
