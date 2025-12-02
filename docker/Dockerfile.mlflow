@@ -1,0 +1,30 @@
+FROM python:3.10-slim
+
+ARG UID=1000
+ARG GID=1000
+
+WORKDIR /app
+
+# Install system deps needed to build some Python packages
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    build-essential \
+    libpq-dev \
+    git \
+    curl \
+    ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install MLflow and extras at image build time (faster and avoids runtime pip install)
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir "mlflow[extras]==2.15.1"
+
+# Create directories used by mlflow and set ownership to the runtime user
+RUN mkdir -p /app/mlruns /app/artifacts && \
+    chown -R ${UID}:${GID} /app
+
+ENV PYTHONUNBUFFERED=1
+
+# Entrypoint uses mlflow server; docker-compose will provide the args
+ENTRYPOINT ["mlflow", "server"]
+CMD ["--host", "0.0.0.0", "--port", "5000", "--backend-store-uri", "sqlite:///mlflow.db", "--default-artifact-root", "/app/mlruns"]

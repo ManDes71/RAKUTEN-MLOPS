@@ -179,24 +179,21 @@ def load_entries(file_path = ARTIFACTS_DIR):
     y_val = load(Path(file_path) / "y_val.pkl")
     return X_train, y_train, X_val, y_val
 
-def text_train(X_train, y_train, X_val, y_val):
+def text_train(X_train, y_train, X_val, y_val, epochs=5, batch_size=32):
     print("Training LSTM Model")
-    
     # Enregistrer le début de l'entraînement
     metrics.record_training_start('lstm', len(X_train), len(X_val))
     metrics.push_metrics()  # ← PUSH immédiatement pour que Grafana voit "EN COURS"
-    
     start_time = time.time()
     text_lstm_model = TextLSTMModel()
-    
     try:
-        history = text_lstm_model.preprocess_and_fit(X_train, y_train, X_val, y_val, epochs=5, batch_size=32)
+        history = text_lstm_model.preprocess_and_fit(
+            X_train, y_train, X_val, y_val, epochs=epochs, batch_size=batch_size
+        )
         duration = time.time() - start_time
-        
         # Enregistrer et pusher les métriques
         metrics.record_training_metrics('lstm', history, duration)
         metrics.push_metrics()
-        
         print(f"Finished training LSTM (duration: {duration:.2f}s)")
     except Exception as e:
         logger.error(f"LSTM training failed: {e}")
@@ -204,24 +201,21 @@ def text_train(X_train, y_train, X_val, y_val):
         metrics.push_metrics()
         raise
 
-def image_train(X_train, y_train, X_val, y_val):
+def image_train(X_train, y_train, X_val, y_val, epochs=2, batch_size=32):
     print("Training MobileNetV2")
-    
     # Enregistrer le début de l'entraînement
     metrics.record_training_start('mobilenetv2', len(X_train), len(X_val))
     metrics.push_metrics()  # ← PUSH immédiatement pour que Grafana voit "EN COURS"
-    
     start_time = time.time()
     image_mobilenet_model = ImageMobileNetV2Model()
-    
     try:
-        history = image_mobilenet_model.preprocess_and_fit(X_train, y_train, X_val, y_val, epochs=2, batch_size=32)
+        history = image_mobilenet_model.preprocess_and_fit(
+            X_train, y_train, X_val, y_val, epochs=epochs, batch_size=batch_size
+        )
         duration = time.time() - start_time
-        
         # Enregistrer et pusher les métriques
         metrics.record_training_metrics('mobilenetv2', history, duration)
         metrics.push_metrics()
-        
         print(f"Finished training MobileNetV2 (duration: {duration:.2f}s)")
     except Exception as e:
         logger.error(f"MobileNetV2 training failed: {e}")
@@ -246,7 +240,7 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
 
         model_concatenate = concatenate(tokenizer, lstm, mobilenet)
         lstm_proba, mobilenet_proba, new_y_train = model_concatenate.predict(X_train, y_train)
-        best_weights = model_concatenate.optimize(lstm_proba, mobilenet_proba, new_y_train)
+        best_weights = model_concatenate.optimize(lstm_proba, mobilenet_proba, new_y_train, X_val, y_val)
         
         # Calculer l'accuracy sur les données de validation si disponibles
         val_accuracy = None
@@ -270,6 +264,7 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
         # Enregistrer l'accuracy si disponible
         if val_accuracy is not None:
             metrics.validation_accuracy.labels(model_type='concatenate').set(val_accuracy)
+            print(f"Enregistrement concatenate  accuracy: {val_accuracy:.4f}")
         
         # Marquer la fin de l'entraînement concatenate
         metrics.training_in_progress.labels(model_type='concatenate').set(0)
@@ -333,6 +328,10 @@ def main():
         parser.add_argument("step", nargs="?", default="all",
                             choices=["all","allButImage","text","image","concatenate"],
                             help="Etape à exécuter")
+        parser.add_argument("--image-epochs", type=int, default=2, help="Nombre d'epochs pour MobileNetV2")
+        parser.add_argument("--image-batch-size", type=int, default=32, help="Batch size pour MobileNetV2")
+        parser.add_argument("--lstm-epochs", type=int, default=5, help="Nombre d'epochs pour LSTM")
+        parser.add_argument("--lstm-batch-size", type=int, default=32, help="Batch size pour LSTM")
         args = parser.parse_args()
 
         if args.step in ("all","allButImage","text"):
@@ -340,7 +339,7 @@ def main():
             metrics.update_progress(stage=2, progress_percent=10)
             metrics.push_metrics()
             
-            text_train(X_train, y_train, X_val, y_val)
+            text_train(X_train, y_train, X_val, y_val, epochs=args.lstm_epochs, batch_size=args.lstm_batch_size)
             # Récupérer les métriques LSTM depuis le système de monitoring
             training_metrics["lstm_accuracy"] = metrics.get_validation_accuracy("lstm")
             
@@ -352,7 +351,7 @@ def main():
             metrics.update_progress(stage=3, progress_percent=40)
             metrics.push_metrics()
             
-            image_train(X_train, y_train, X_val, y_val)
+            image_train(X_train, y_train, X_val, y_val, epochs=args.image_epochs, batch_size=args.image_batch_size)
             # Récupérer les métriques MobileNetV2 depuis le système de monitoring
             training_metrics["mobilenetv2_accuracy"] = metrics.get_validation_accuracy("mobilenetv2")
             
@@ -366,6 +365,7 @@ def main():
             
             concatenate_train(MODELS_DIR, X_train, y_train, X_val, y_val)
             # Récupérer les métriques concatenate depuis le système de monitoring
+            print(f"metrics.get_validation_accuracy('concatenate'): {metrics.get_validation_accuracy('concatenate'):.4f}")
             training_metrics["concatenate_accuracy"] = metrics.get_validation_accuracy("concatenate")
             
             metrics.update_progress(stage=4, progress_percent=95)

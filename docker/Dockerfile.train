@@ -50,4 +50,8 @@ USER appuser
 
 # Commande par défaut : exécuter le script de training
 ENTRYPOINT ["python", "pipelines/train.py"]
+<<<<<<< HEAD
+CMD ["text"]
+=======
 CMD ["allButImage"]
+>>>>>>> main

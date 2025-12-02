@@ -54,5 +54,701 @@
     "accuracy_lstm": null,
     "accuracy_conv": null,
     "accuracy_concat": 0.8592592592592593
+  },
+  {
+    "date": "2025-11-26T21:55:52.549659Z",
+    "git_commit": "32bec3f98efd1a7739214d2fdedc10c93de7154a",
+    "experience_id": "02749502-6931-4551-aa9a-7937916ca136",
+    "accuracy_lstm": 0.6740740537643433,
+    "accuracy_conv": null,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-26T22:02:11.010584Z",
+    "git_commit": "32bec3f98efd1a7739214d2fdedc10c93de7154a",
+    "experience_id": "83c25265-6533-4e21-9ddc-80a21662fb39",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.3955555558204651,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-26T22:03:30.934275Z",
+    "git_commit": "32bec3f98efd1a7739214d2fdedc10c93de7154a",
+    "experience_id": "960b7d06-f39b-47ff-b49c-e255682e7580",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.857037037037037
+  },
+  {
+    "date": "2025-11-26T22:18:55.508773Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "5e1b9212-25af-4348-8933-8a0e8469cb57",
+    "accuracy_lstm": 0.6607407331466675,
+    "accuracy_conv": null,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-26T22:25:10.816191Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "8ca6f2bc-b0b8-4f8f-bf3e-7a1571b38115",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.40740740299224854,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-26T22:26:29.060532Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "46d74e46-9d15-4986-83c3-a04f449679c1",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8674074074074074
+  },
+  {
+    "date": "2025-11-27T19:53:08.959367Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "7e913b74-a1e5-4cac-85c3-3c916500a7ec",
+    "accuracy_lstm": 0.6725925803184509,
+    "accuracy_conv": null,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-27T19:59:30.344040Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "7653e9d0-4d31-429f-b9b8-bf3b3833a60f",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.39629629254341125,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-27T20:00:51.375164Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "a13b2b7b-aedf-40e8-9532-9d8e29d5ef02",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.857037037037037
+  },
+  {
+    "date": "2025-11-27T22:55:00.723239Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "98b309f5-e525-46db-ba8c-5066bc3d9032",
+    "accuracy_lstm": 0.6807407140731812,
+    "accuracy_conv": null,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-27T23:02:24.833070Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "0fab8e8b-ca4c-4a96-ab0e-77f320792d6f",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.4059259295463562,
+    "accuracy_concat": null
+  },
+  {
+    "date": "2025-11-27T23:03:58.628068Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "073def4c-b546-45e6-915a-0bf1bee40a95",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.84
+  },
+  {
+    "date": "2025-11-27T23:11:16.429427Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "1fb23944-dc2d-4e01-9f7f-6d024cdbffcc",
+    "accuracy_lstm": 0.6555555462837219,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-27T23:18:38.635141Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "ad1557fe-bb78-4ec4-8b2c-08dd989f1efc",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.4037036895751953,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-27T23:20:12.175980Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "16f8b04e-8a57-4771-90f8-a3eaea1b42e6",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8637037037037038,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-27T23:33:26.969794Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "9783f01f-430c-4aa0-a86b-054e8350ab12",
+    "accuracy_lstm": 0.665925920009613,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-27T23:40:01.453122Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "696d6896-05f8-4f4b-b758-99ed63467281",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.3948148190975189,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-27T23:41:40.853725Z",
+    "git_commit": "3251ca356ffdf899b92c7ed210c0ab899778d7bf",
+    "experience_id": "37ce7026-7685-48b0-9353-28cce7d34353",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8703703703703703,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-28T09:01:55.663663Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "490fc974-0fbd-4165-ab67-68b9310aedb3",
+    "accuracy_lstm": 0.6814814805984497,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T09:08:14.462703Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "b60bdae1-712c-4e06-a712-80660586f29b",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.42148149013519287,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T09:09:35.028282Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "829b41c8-6168-442a-8586-29a5b20229f8",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8585185185185186,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-28T09:29:59.701238Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "c07ff19a-0343-4a75-b564-8eb5997b86d8",
+    "accuracy_lstm": 0.6851851940155029,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T09:36:35.130449Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "a379532c-43b1-44fe-b329-f25296544da1",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.40740740299224854,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T09:38:00.675566Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "c83f5110-7e6b-47da-907b-6818c325f3fa",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8607407407407407,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-28T09:53:43.004069Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "70b4de6d-9be0-4c99-be28-7979aa5db502",
+    "accuracy_lstm": 0.6777777671813965,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T10:02:38.393757Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "667b247c-d752-44a6-ba15-c09d19963130",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.40740740299224854,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T10:04:08.726332Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "45b053b6-dc54-43ee-abe5-8052dfc08d7a",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8511111111111112,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-28T10:12:20.224550Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "aff00245-37f5-497d-8da1-b098699731e6",
+    "accuracy_lstm": 0.6711111068725586,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T10:19:57.530055Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "a212b1bc-7899-4551-a332-79094fb7cd87",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.3992592692375183,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T10:21:27.550525Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "4d9b16e8-4536-4374-bea8-30075c39aedc",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.84,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-28T11:14:47.979882Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "ea2153aa-7abc-48b7-bedd-9a1700343b61",
+    "accuracy_lstm": 0.678518533706665,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T11:22:18.858020Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "1b411d05-942b-40a8-b284-6000cda98d3d",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.39259257912635803,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T11:23:57.815204Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "57300172-24a8-4e92-b56b-2624a6b498cf",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8666666666666667,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-28T12:04:45.698471Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "f43c5622-9ee9-49cd-bc0b-99e8153a86f6",
+    "accuracy_lstm": 0.678518533706665,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T12:11:19.873900Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "a04af8b1-2c34-4854-a123-9f7b867217dc",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.4037036895751953,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T12:12:46.975402Z",
+    "git_commit": "6684cf7897b7204d2cbc576f8af5440801158c9f",
+    "experience_id": "c285d017-655f-4086-a965-c99341fbfc1a",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8822222222222222,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-28T12:57:59.635177Z",
+    "git_commit": "e5caf37a7be8ac2d96f94e7cc1b5e5ac5df682b1",
+    "experience_id": "02e45ad4-5075-4ad0-8c45-de6af70cf8fb",
+    "accuracy_lstm": 0.6911110877990723,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T13:05:49.138319Z",
+    "git_commit": "e5caf37a7be8ac2d96f94e7cc1b5e5ac5df682b1",
+    "experience_id": "fcaa2e47-d975-4fab-9d0c-9a737faacfb0",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.4118518531322479,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-28T13:07:26.666352Z",
+    "git_commit": "e5caf37a7be8ac2d96f94e7cc1b5e5ac5df682b1",
+    "experience_id": "c9cb3f61-e7ce-4c33-b6e3-a0f2443c57c4",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8555555555555555,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T08:29:21.607363Z",
+    "git_commit": "e5caf37a7be8ac2d96f94e7cc1b5e5ac5df682b1",
+    "experience_id": "1484fc53-f90b-4725-a005-a323a482d9a0",
+    "accuracy_lstm": 0.6733333468437195,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T08:35:39.654111Z",
+    "git_commit": "e5caf37a7be8ac2d96f94e7cc1b5e5ac5df682b1",
+    "experience_id": "b3ba49fb-e7c0-4dcc-b3e0-e2c6b59f4ed7",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.3992592692375183,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T08:36:58.124507Z",
+    "git_commit": "e5caf37a7be8ac2d96f94e7cc1b5e5ac5df682b1",
+    "experience_id": "623c426c-aad0-471d-81ce-5aa6e14acb14",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8525925925925926,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T08:52:34.953063Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "feeb856d-abcf-4df9-a5ac-92dc9d571973",
+    "accuracy_lstm": 0.6740740537643433,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T08:59:02.437754Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "94f0b853-92e6-45c6-9960-5271e6ba77d6",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.43259260058403015,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T09:00:27.945596Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "be45823b-a1b3-4133-a31a-f21af4c1342b",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8414814814814815,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T09:13:52.365277Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "eb05176c-decb-4935-b301-336ba7c29440",
+    "accuracy_lstm": 0.6666666865348816,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T09:28:42.354701Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "042321b5-5dc1-46f0-b4af-a768e8aafcb2",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.44370371103286743,
+    "accuracy_concat": null,
+    "epochs": 5,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T09:30:07.854054Z",
+    "git_commit": "050aa855436cb895611cc7c607fd399f913e0262",
+    "experience_id": "43ed49de-ad42-4314-b3ae-22eb6e493558",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.9118518518518518,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T09:49:37.435544Z",
+    "git_commit": "c33a944fc0513a529bba59f43ae5fc4ab7b8d326",
+    "experience_id": "4d3480aa-ccc1-4a8f-85ce-2c4808becb03",
+    "accuracy_lstm": 0.6733333468437195,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 6,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T10:01:15.372603Z",
+    "git_commit": "c33a944fc0513a529bba59f43ae5fc4ab7b8d326",
+    "experience_id": "96f334c4-2058-4b5f-9407-9058989f50b5",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.4444444477558136,
+    "accuracy_concat": null,
+    "epochs": 4,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T10:02:45.024974Z",
+    "git_commit": "c33a944fc0513a529bba59f43ae5fc4ab7b8d326",
+    "experience_id": "07c8326e-814d-4cca-ac9a-b5792c846708",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8437037037037037,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T10:12:32.115734Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "2ac64933-a67b-488a-b351-a9f2a1aef77d",
+    "accuracy_lstm": 0.6725925803184509,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T10:18:50.363939Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "35224eeb-a372-4d03-86a1-8346b6ab4ab9",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.40518519282341003,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T10:20:11.580575Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "e5172e71-99ab-4576-9c63-194fbdfb2d92",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8592592592592593,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T11:39:53.837056Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "c0e21a96-aeae-41d3-a931-2482fb446c22",
+    "accuracy_lstm": 0.6681481599807739,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T11:46:22.842501Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "e71c273e-f8c6-44ce-be4e-df340d8a64cc",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.39037036895751953,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T11:47:43.056953Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "aa140457-4639-43fd-a7bf-ea1e5181c69d",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8422222222222222,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T12:35:59.638668Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "a52c4580-b996-4bc1-ad76-d5d9a7d3fa66",
+    "accuracy_lstm": 0.6681481599807739,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T12:42:45.341881Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "1c8f0563-a51d-494d-9c30-e3fbce0ca260",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.3948148190975189,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T12:44:03.334963Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "0fa9e42f-d7d7-4bcb-8af5-1b7a87844f66",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.8585185185185186,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T13:03:58.586680Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "c19d6340-7a7c-42c4-8ff4-b8a1431edc47",
+    "accuracy_lstm": 0.6740740537643433,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T13:10:36.054896Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "c3dfd74f-78bd-43bf-a448-d3b9c8055c7e",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.40740740299224854,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T13:13:11.211030Z",
+    "git_commit": "5ab15667c82854541f19ed2d7eaa5b8aa27d0fbe",
+    "experience_id": "1e558b18-91ef-480e-ae83-ce5853c4c3d9",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.6785185185185185,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T13:23:06.235852Z",
+    "git_commit": "1300f206df4c185bd937f36a5fe6b4d8db9997be",
+    "experience_id": "c2d732fb-675a-4c11-a9be-772e8586c143",
+    "accuracy_lstm": 0.6903703808784485,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 3,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T13:29:29.520576Z",
+    "git_commit": "1300f206df4c185bd937f36a5fe6b4d8db9997be",
+    "experience_id": "2dddecb8-218b-4c4d-942c-a3d69b7eac5d",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.40666666626930237,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T13:31:55.973231Z",
+    "git_commit": "1300f206df4c185bd937f36a5fe6b4d8db9997be",
+    "experience_id": "c3020f55-b836-4ada-b67c-b7462441a665",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.6940740740740741,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-11-30T14:04:38.730505Z",
+    "git_commit": "4dc600d54bad23dee76dce86644e2d441f7657c0",
+    "experience_id": "116a0d1f-e150-41ea-9300-90349914ce70",
+    "accuracy_lstm": 0.6755555272102356,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 4,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T14:13:39.550670Z",
+    "git_commit": "4dc600d54bad23dee76dce86644e2d441f7657c0",
+    "experience_id": "839393e2-9efb-4226-8988-a4300399e027",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.4355555474758148,
+    "accuracy_concat": null,
+    "epochs": 3,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-11-30T14:16:07.752904Z",
+    "git_commit": "4dc600d54bad23dee76dce86644e2d441f7657c0",
+    "experience_id": "6527e0da-761c-4067-8ca4-b3e030b6a0d9",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.6807407407407408,
+    "epochs": null,
+    "batch_size": null
+  },
+  {
+    "date": "2025-12-02T19:18:13.958133Z",
+    "git_commit": "8fe764eadc94a89f602cc29a0ad92a489da43b8d",
+    "experience_id": "16c528d0-6f33-4f9b-94ca-c213d654f808",
+    "accuracy_lstm": 0.6688888669013977,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 4,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-12-02T19:28:18.439872Z",
+    "git_commit": "8fe764eadc94a89f602cc29a0ad92a489da43b8d",
+    "experience_id": "f2d3f27f-14a1-40e5-8759-72e4e3ecf208",
+    "accuracy_lstm": null,
+    "accuracy_conv": 0.4355555474758148,
+    "accuracy_concat": null,
+    "epochs": 3,
+    "batch_size": 32
+  },
+  {
+    "date": "2025-12-02T19:31:05.240003Z",
+    "git_commit": "8fe764eadc94a89f602cc29a0ad92a489da43b8d",
+    "experience_id": "e2c6892c-e35c-4855-accf-c6241f061cb8",
+    "accuracy_lstm": null,
+    "accuracy_conv": null,
+    "accuracy_concat": 0.6703703703703704,
+    "epochs": null,
+    "batch_size": null
   }
 ]
