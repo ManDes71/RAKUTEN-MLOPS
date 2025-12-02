@@ -44,7 +44,6 @@ services:
     container_name: mlflow
     working_dir: /app
     user: "${UID:-1000}:${GID:-1000}"
-<<<<<<< HEAD
     command:
       - "--host"
       - "0.0.0.0"
@@ -54,17 +53,6 @@ services:
       - "sqlite:///mlflow.db"
       - "--default-artifact-root"
       - "/app/mlruns"
-=======
-    command: >
-      sh -c "pip install --user --no-cache-dir mlflow[extras]==2.15.1 &&
-             export PATH=/tmp/.local/bin:$$PATH &&
-             export MLFLOW_HOST=0.0.0.0 &&
-             mlflow server 
-               --host 0.0.0.0 
-               --port 5000 
-               --backend-store-uri sqlite:///mlflow.db 
-               --default-artifact-root /app/mlruns"
->>>>>>> main
     ports:
       - "5000:5000"
     volumes: *shared-volumes
@@ -130,17 +118,10 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL}
       API_WEBHOOK_URL: ${API_WEBHOOK_URL:-http://api:8000/webhooks/training-complete}
-<<<<<<< HEAD
     volumes: *shared-volumes 
     networks: [rakuten-net]  
     profiles: ["cpu"]   # lance ce service par défaut 
     command: ["all", "--lstm-epochs", "5", "--lstm-batch-size", "32", "--image-epochs", "5", "--image-batch-size", "32"]
-=======
-    volumes: *shared-volumes
-    networks: [ rakuten-net ]
-    profiles: [ "cpu" ] # lance ce service par défaut 
-    command: [ "all" ]
->>>>>>> main
     stdin_open: true
     tty: true
 
@@ -178,19 +159,11 @@ services:
       resources:
         reservations:
           devices:
-<<<<<<< HEAD
             - capabilities: ["gpu"]  
     volumes: *shared-volumes 
     networks: [rakuten-net] 
     profiles: ["gpu"]   # ne se lance que si on active le profil GPU 
-    command: ["all", "--lstm-epochs", "4", "--lstm-batch-size", "32", "--image-epochs", "3", "--image-batch-size", "32"]
-=======
-            - capabilities: [ "gpu" ]
-    volumes: *shared-volumes
-    networks: [ rakuten-net ]
-    profiles: [ "gpu" ] # ne se lance que si on active le profil GPU 
-    command: [ "all" ]
->>>>>>> main
+    command: ["text", "--lstm-epochs", "4", "--lstm-batch-size", "32", "--image-epochs", "3", "--image-batch-size", "32"]
     stdin_open: true
     tty: true
 
