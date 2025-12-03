@@ -1,6 +1,7 @@
 import os, json, pickle, numpy as np, tensorflow as tf
 from tensorflow import keras
 from tensorflow.keras.preprocessing.sequence import pad_sequences
+from typing import Optional
 
 DEFAULT_MAXLEN = 10
 
@@ -160,7 +161,7 @@ class ModelLoader:
         batch = np.expand_dims(img_arr, axis=0)
         return self.vgg16.predict(batch, verbose=0)[0]
 
-    def _combine(self, p_text: np.ndarray | None, p_img: np.ndarray | None) -> np.ndarray:
+    def _combine(self, p_text: Optional[np.ndarray], p_img: Optional[np.ndarray]) -> np.ndarray:
         if p_text is not None and p_img is not None:
             a, b = self.best_weights
             return a * p_text + b * p_img
@@ -191,7 +192,7 @@ class ModelLoader:
         proba = self._predict_image_proba(processed_image)
         return self._decode(proba)
 
-    def predict_multimodal(self, processed_text: str | None, processed_image: np.ndarray | None):
+    def predict_multimodal(self, processed_text: Optional[str], processed_image: Optional[np.ndarray]):
         p_text = self._predict_text_proba(processed_text) if processed_text else None
         p_img  = self._predict_image_proba(processed_image) if processed_image is not None else None
         proba = self._combine(p_text, p_img)

@@ -34,7 +34,7 @@ help: ## Affiche cette aide
 
 build: ## Construire toutes les images Docker
 	@echo "$(GREEN)Construction de toutes les images Docker...$(NC)"
-	docker compose -f $(COMPOSE_FILE) build
+	docker compose --profile cpu --profile gpu -f $(COMPOSE_FILE) build
 
 build-preprocess: ## Construire uniquement l'image de preprocess
 	@echo "$(GREEN)Construction de l'image de preprocess...$(NC)"

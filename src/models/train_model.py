@@ -1,4 +1,5 @@
 import tensorflow as tf
+from typing import Optional
 from tensorflow.keras.preprocessing.text import Tokenizer
 from tensorflow.keras.preprocessing.sequence import pad_sequences
 from tensorflow.keras.layers import Input, Embedding, LSTM, Dense, Dropout
@@ -84,9 +85,9 @@ def get_git_commit(repo_path: str = "/app") -> str:
 
 
 def append_experience_entry(git_commit: str,
-                            accuracy_lstm: float | None = None,
-                            accuracy_conv: float | None = None,
-                            accuracy_concat: float | None = None,
+                            accuracy_lstm: Optional[float] = None,
+                            accuracy_conv: Optional[float] = None,
+                            accuracy_concat: Optional[float] = None,
                             out_path: str = "artifacts/experiences.json") -> None:
     """Append an experience entry to a cumulative JSON file.
 
