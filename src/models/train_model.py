@@ -235,7 +235,7 @@ class TextLSTMModel:
 
             lstm_callbacks = [
                 ModelCheckpoint(
-                    filepath="models/best_lstm_model.h5", save_best_only=True
+                    filepath="models/best_lstm_model.keras", save_best_only=True
                 ),  # Enregistre le meilleur modèle
                 EarlyStopping(
                     patience=3, restore_best_weights=True
@@ -271,7 +271,7 @@ class TextLSTMModel:
             # Logger le modèle et les artifacts
             mlflow.keras.log_model(self.model, "lstm_model")
             mlflow.log_artifact("models/tokenizer_config.json")
-            mlflow.log_artifact("models/best_lstm_model.h5")
+            mlflow.log_artifact("models/best_lstm_model.keras")
             
             # Retourner l'historique pour le monitoring
             # Enregistrer l'expérience cumulée (date, commit, id, accuracy LSTM)
@@ -424,7 +424,7 @@ class ImageMobileNetV2Model:
 
             mobilenet_callbacks = [
                 ModelCheckpoint(
-                    filepath="models/best_mobilenetv2_model.h5", save_best_only=True
+                    filepath="models/best_mobilenetv2_model.keras", save_best_only=True
                 ),  # Enregistre le meilleur modèle
                 EarlyStopping(
                     patience=5, restore_best_weights=True
@@ -473,7 +473,7 @@ class ImageMobileNetV2Model:
 
             # Logger le modèle et les artifacts spécifiques à MobileNetV2
             mlflow.keras.log_model(self.model, "mobilenetv2_model")
-            mlflow.log_artifact("models/best_mobilenetv2_model.h5")
+            mlflow.log_artifact("models/best_mobilenetv2_model.keras")
             
             # Retourner l'historique pour le monitoring
             # Enregistrer l'expérience cumulée (date, commit, id, accuracy conv)

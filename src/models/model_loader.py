@@ -28,7 +28,7 @@ class ModelLoader:
 
     def _load_models(self):
         try:
-            lstm_path = os.path.join(self.models_dir, "best_lstm_model.h5")
+            lstm_path = os.path.join(self.models_dir, "best_lstm_model.keras")
             if os.path.exists(lstm_path):
                 self.lstm = keras.models.load_model(lstm_path, compile=False)
                 print(f"✅ LSTM model loaded from {lstm_path}")
@@ -41,8 +41,8 @@ class ModelLoader:
         
         try:
             # Essayer avec mobilenetv2 d'abord (nouveau modèle)
-            mobilenet_path = os.path.join(self.models_dir, "best_mobilenetv2_model.h5")
-            vgg16_path = os.path.join(self.models_dir, "best_vgg16_model.h5")
+            mobilenet_path = os.path.join(self.models_dir, "best_mobilenetv2_model.keras")
+            vgg16_path = os.path.join(self.models_dir, "best_vgg16_model.keras")
             
             if os.path.exists(mobilenet_path):
                 self.vgg16 = keras.models.load_model(mobilenet_path, compile=False)

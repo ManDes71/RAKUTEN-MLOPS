@@ -511,11 +511,14 @@ docker-compose up --build preprocess
 **CPU :**
 ```bash
 docker-compose --profile cpu up --build train
+
+docker-compose build --no-cache train
 ```
 
 **GPU :**
 ```bash
 docker-compose --profile gpu up --build traingpu
+
 ```
 
 #### Lancer l'API
@@ -627,6 +630,7 @@ make build-train             # Construit l'image training CPU
 make build-train-gpu         # Construit l'image training GPU
 make build-predict           # Construit l'image prediction
 make build-api               # Construit l'image API
+
 
 # Lancement global
 make up                      # Lance tous les services (preprocess, train, predict, test) en mode CPU

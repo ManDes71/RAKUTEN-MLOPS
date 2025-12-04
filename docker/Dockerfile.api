@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Installation des dépendances pour l'API
 COPY requirements.api.txt .
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir tensorflow-cpu==2.14.0 && \
+    pip install --no-cache-dir tensorflow==2.16.2 && \
     pip install --no-cache-dir -r requirements.api.txt nltk
 
 # Copier et exécuter le script NLTK
