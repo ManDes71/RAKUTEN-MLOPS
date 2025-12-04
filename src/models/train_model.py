@@ -1,4 +1,5 @@
 import tensorflow as tf
+from typing import Optional
 from tensorflow.keras.preprocessing.text import Tokenizer
 from tensorflow.keras.preprocessing.sequence import pad_sequences
 from tensorflow.keras.layers import Input, Embedding, LSTM, Dense, Dropout
@@ -96,11 +97,11 @@ def get_git_commit(repo_path: str = "/app") -> str:
 
 
 def append_experience_entry(git_commit: str,
-                            accuracy_lstm: float | None = None,
-                            accuracy_conv: float | None = None,
-                            accuracy_concat: float | None = None,
-                            epochs: int | None = None,
-                            batch_size: int | None = None,
+                            accuracy_lstm: Optional[float] = None,
+                            accuracy_conv: Optional[float] = None,
+                            accuracy_concat: Optional[float] = None,
+                            epochs: Optional[int] | None = None,
+                            batch_size: Optional[int] | None = None,
                             out_path: str = "artifacts/experiences.json") -> None:
     """Append an experience entry to a cumulative JSON file.
 
@@ -235,7 +236,7 @@ class TextLSTMModel:
 
             lstm_callbacks = [
                 ModelCheckpoint(
-                    filepath="models/best_lstm_model.h5", save_best_only=True
+                    filepath="models/best_lstm_model.keras", save_best_only=True
                 ),  # Enregistre le meilleur modèle
                 EarlyStopping(
                     patience=3, restore_best_weights=True
@@ -271,7 +272,7 @@ class TextLSTMModel:
             # Logger le modèle et les artifacts
             mlflow.keras.log_model(self.model, "lstm_model")
             mlflow.log_artifact("models/tokenizer_config.json")
-            mlflow.log_artifact("models/best_lstm_model.h5")
+            mlflow.log_artifact("models/best_lstm_model.keras")
             
             # Retourner l'historique pour le monitoring
             # Enregistrer l'expérience cumulée (date, commit, id, accuracy LSTM)
@@ -424,7 +425,7 @@ class ImageMobileNetV2Model:
 
             mobilenet_callbacks = [
                 ModelCheckpoint(
-                    filepath="models/best_mobilenetv2_model.h5", save_best_only=True
+                    filepath="models/best_mobilenetv2_model.keras", save_best_only=True
                 ),  # Enregistre le meilleur modèle
                 EarlyStopping(
                     patience=5, restore_best_weights=True
@@ -473,7 +474,7 @@ class ImageMobileNetV2Model:
 
             # Logger le modèle et les artifacts spécifiques à MobileNetV2
             mlflow.keras.log_model(self.model, "mobilenetv2_model")
-            mlflow.log_artifact("models/best_mobilenetv2_model.h5")
+            mlflow.log_artifact("models/best_mobilenetv2_model.keras")
             
             # Retourner l'historique pour le monitoring
             # Enregistrer l'expérience cumulée (date, commit, id, accuracy conv)

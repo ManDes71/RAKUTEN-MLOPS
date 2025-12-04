@@ -1,6 +1,6 @@
 {
   "week_name": "week_00",
-  "permutation_rate": 0.0,
+  "drift_intensity": 0.0,
   "sample_size": 756,
   "n_classes": 27,
   "class_distribution": {

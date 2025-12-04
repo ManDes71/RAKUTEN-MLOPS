@@ -90,8 +90,8 @@ def main():
     tokenizer_config = tokenizer_file.read_text(encoding="utf-8")
     tokenizer = keras.preprocessing.text.tokenizer_from_json(tokenizer_config)
 
-    lstm = keras.models.load_model("models/best_lstm_model.h5")
-    vgg16 = keras.models.load_model("models/best_vgg16_model.h5")
+    lstm = keras.models.load_model("models/best_lstm_model.keras")
+    vgg16 = keras.models.load_model("models/best_vgg16_model.keras")
 
     # best_weights_file = Path("models/best_weights.json")
     # best_weights = json.loads(best_weights_file.read_text(encoding="utf-8"))

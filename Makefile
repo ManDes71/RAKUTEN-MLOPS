@@ -10,6 +10,7 @@ SERVICE_TEST = test
 SERVICE_API = api
 SERVICE_DRIFT_MONITOR = drift-monitor
 SERVICE_DRIFT_UI = drift-ui
+SERVICE_AIRFLOW = airflow
 # Couleurs pour l'affichage
 GREEN = \033[0;32m
 YELLOW = \033[0;33m
@@ -34,7 +35,7 @@ help: ## Affiche cette aide
 
 build: ## Construire toutes les images Docker
 	@echo "$(GREEN)Construction de toutes les images Docker...$(NC)"
-	docker compose -f $(COMPOSE_FILE) build
+	docker compose --profile cpu --profile gpu -f $(COMPOSE_FILE) build
 
 build-preprocess: ## Construire uniquement l'image de preprocess
 	@echo "$(GREEN)Construction de l'image de preprocess...$(NC)"
@@ -52,13 +53,17 @@ build-api: ## Construire uniquement l'image de l'API
 	@echo "$(GREEN)Construction de l'image de l'API...$(NC)"
 	docker compose -f $(COMPOSE_FILE) build $(SERVICE_API)
 
-build-drift-report: ## Construire uniquement l'image de Drift Monitor
+build-drift-monitor: ## Construire uniquement l'image de Drift Monitor
 	@echo "$(GREEN)Construction de l'image de Drift Monitor...$(NC)"
 	docker compose -f $(COMPOSE_FILE) build $(SERVICE_DRIFT_MONITOR)
 
 build-drift-ui: ## Construire uniquement l'image de Drift UI
 	@echo "$(GREEN)Construction de l'image de Drift UI...$(NC)"
 	docker compose -f $(COMPOSE_FILE) build $(SERVICE_DRIFT_UI)
+
+build-airflow: ## Construire uniquement l'image d'Airflow
+	@echo "$(GREEN)Construction de l'image d'Airflow...$(NC)"
+	docker compose -f $(COMPOSE_FILE) build $(SERVICE_AIRFLOW)
 
 up: ## Construire et démarrer tous les services (sauf API) en mode CPU
 	@echo "$(GREEN)Démarrage de tous les services (sauf API) en mode CPU...$(NC)"
@@ -131,8 +136,12 @@ train-gpu: ## Lancer l'entraînement GPU (mode interactif avec logs)
 full-stack: ## Démarrer toute l'infrastructure (monitoring + API + Redis)
 	@echo "$(GREEN)🚀 Démarrage de toute l'infrastructure...$(NC)"
 	@$(MAKE) monitoring
+	@sleep 2
 	@echo "$(GREEN)Démarrage de l'API...$(NC)"
 	@docker compose up -d api
+	@sleep 2
+	@echo "$(GREEN)Démarrage de Airflow...$(NC)"
+	@docker compose up -d airflow
 	@sleep 2
 	@echo "$(GREEN)✓ Infrastructure complète démarrée !$(NC)"
 	@echo "  - API: http://localhost:8000/docs"
@@ -164,6 +173,14 @@ drift-report: ## Générer un rapport Evidently via le conteneur dédié
 drift-ui: ## Lancer (ou redémarrer) l'UI Evidently
 	@echo "$(GREEN)Démarrage de l'UI Evidently...$(NC)"
 	docker compose -f $(COMPOSE_FILE) up -d $(SERVICE_DRIFT_UI)
+
+airflow: ## Lancer Airflow (mode interactif)
+	@echo "$(GREEN)Démarrage d'Airflow...$(NC)"
+	docker compose -f $(COMPOSE_FILE) up -d $(SERVICE_AIRFLOW)
+
+airflow-bg: ## Lancer Airflow en arrière-plan
+	@echo "$(GREEN)Démarrage d'Airflow en arrière-plan...$(NC)"
+	docker compose -f $(COMPOSE_FILE) up -d $(SERVICE_AIRFLOW)
 
 train-gpu-bg: ## Lancer l'entraînement GPU en arrière-plan
 	@echo "$(GREEN)Vérification de l'infrastructure...$(NC)"
@@ -220,6 +237,9 @@ logs-test: ## Afficher les logs du service de test
 
 logs-api: ## Afficher les logs du service de l'API
 	docker compose -f $(COMPOSE_FILE) logs -f $(SERVICE_API)
+
+logs-airflow: ## Afficher les logs du service de Airflow
+	docker compose -f $(COMPOSE_FILE) logs -f $(SERVICE_AIRFLOW)
 
 status: ## Afficher le statut des conteneurs
 	docker compose -f $(COMPOSE_FILE) ps

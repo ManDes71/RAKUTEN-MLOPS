@@ -1,4 +1,4 @@
-FROM tensorflow/tensorflow:2.13.0
+FROM tensorflow/tensorflow:2.16.2
 
 # Définition des arguments pour UID/GID (passés depuis docker-compose.yml)
 ARG UID=1000
@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Installation des dépendances Python
 COPY requirements.train.txt /app/requirements.txt
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir --ignore-installed -r requirements.txt
 
 
 # Copie des fichiers nécessaires depuis la racine du projet
@@ -50,8 +50,5 @@ USER appuser
 
 # Commande par défaut : exécuter le script de training
 ENTRYPOINT ["python", "pipelines/train.py"]
-<<<<<<< HEAD
 CMD ["text"]
-=======
-CMD ["allButImage"]
->>>>>>> main
+
