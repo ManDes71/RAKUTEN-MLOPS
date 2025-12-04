@@ -760,5 +760,15 @@
     "accuracy_concat": null,
     "epochs": 4,
     "batch_size": 32
+  },
+  {
+    "date": "2025-12-04T09:15:36.284488Z",
+    "git_commit": "51245df0123a1f5d2131e5d6c0bb73883bbf579a",
+    "experience_id": "be708de7-3de1-4b64-9f0d-7a78c59e8069",
+    "accuracy_lstm": 0.6733333468437195,
+    "accuracy_conv": null,
+    "accuracy_concat": null,
+    "epochs": 2,
+    "batch_size": 32
   }
 ]

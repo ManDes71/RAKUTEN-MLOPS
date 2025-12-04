@@ -1,9 +1,9 @@
 {
   "status": "completed",
-  "timestamp": "2025-12-02T21:47:17.919811",
+  "timestamp": "2025-12-04T09:15:36.433496",
   "metrics": {
-    "lstm_accuracy": 0.6814814805984497,
-    "total_duration": 68.06278371810913,
+    "lstm_accuracy": 0.6733333468437195,
+    "total_duration": 52.6013286113739,
     "step": "text"
   },
   "error": null
