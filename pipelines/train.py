@@ -241,8 +241,8 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
         with open(os.path.join(file_path, "tokenizer_config.json"), "r", encoding="utf-8") as json_file:
             tokenizer_config = json_file.read()
         tokenizer = tf.keras.preprocessing.text.tokenizer_from_json(tokenizer_config)
-        lstm = keras.models.load_model(os.path.join(file_path, "best_lstm_model.h5"))
-        mobilenet = keras.models.load_model(os.path.join(file_path, "best_mobilenetv2_model.h5"))
+        lstm = keras.models.load_model(os.path.join(file_path, "best_lstm_model.keras"))
+        mobilenet = keras.models.load_model(os.path.join(file_path, "best_mobilenetv2_model.keras"))
 
         model_concatenate = concatenate(tokenizer, lstm, mobilenet)
         lstm_proba, mobilenet_proba, new_y_train = model_concatenate.predict(X_train, y_train)
@@ -300,7 +300,7 @@ def concatenate_train(file_path = MODELS_DIR, X_train=None, y_train=None, X_val=
     )
 
     # Enregistrer le modèle au format h5
-    concatenate_model.save(os.path.join(file_path, "concatenate.h5"))
+    concatenate_model.save(os.path.join(file_path, "concatenate.keras"))
 
 
 def main():

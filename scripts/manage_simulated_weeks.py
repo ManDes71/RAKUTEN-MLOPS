@@ -90,6 +90,12 @@ def cmd_rotate(args: argparse.Namespace) -> None:
         ["aws", "s3", "sync", src_path, s3_target, "--delete"],
         check=True
     )
+    # sync ne copie pas les fichiers avec même taille/date, ce qui est le cas pour notre metadata.json
+    src_path = f"{s3_simulated}/{week_name}/metadata.json"
+    subprocess.run(
+        ["aws", "s3", "cp", src_path, s3_target],
+        check=True
+    )
 
     state["next_index"] = (next_idx + 1) % len(weeks)
     _save_state(state_file, state)

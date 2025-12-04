@@ -38,7 +38,7 @@ services:
     working_dir: /app
     user: "${UID:-1000}:${GID:-1000}"
     command: >
-      sh -c "pip install --user --no-cache-dir mlflow[extras]==2.15.1 &&
+      sh -c "pip install --user --no-cache-dir mlflow[extras]==2.15.1 pynvml &&
              export PATH=/tmp/.local/bin:$$PATH &&
              export MLFLOW_HOST=0.0.0.0 &&
              mlflow server 
@@ -114,7 +114,7 @@ services:
     volumes: *shared-volumes
     networks: [ rakuten-net ]
     profiles: [ "cpu" ] # lance ce service par défaut 
-    command: [ "all" ]
+    command: [ "text" ]
     stdin_open: true
     tty: true
 
@@ -156,7 +156,7 @@ services:
     volumes: *shared-volumes
     networks: [ rakuten-net ]
     profiles: [ "gpu" ] # ne se lance que si on active le profil GPU 
-    command: [ "all" ]
+    command: [ "text" ]
     stdin_open: true
     tty: true
 
@@ -350,6 +350,43 @@ services:
       - '--web.enable-admin-api' # utile pour management via HTTP
       - '--persistence.file=/data/metrics.store' # active la persistance
       - '--persistence.interval=1m' # fréquence d'écriture
+    restart: unless-stopped
+
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.airflow
+    image: docker-airflow:2.7.0
+    container_name: ml-airflow
+    user: root
+    ports:
+      - "8082:8082"
+    environment:
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__CORE__DAGS_FOLDER=/opt/airflow/dags
+      - AIRFLOW_PROJECT_DIR=/opt/MLOps/rakuten
+      - AIRFLOW_HOME=/opt/airflow
+      - PYTHONPATH=/opt/MLOps/rakuten:/opt/MLOps/rakuten/src
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - .:/opt/MLOps/rakuten
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
+      - ./scripts:/app/scripts
+      - ./logs:/app/logs
+      - ./api:/app/api
+      - ./mlruns:/app/mlruns
+      - ./mlflow.db:/app/mlflow.db
+    working_dir: /opt/MLOps/rakuten
+    networks: [ rakuten-net ]
+    command: airflow standalone
+    healthcheck:
+      test: [ "CMD", "curl", "--fail", "http://localhost:8080/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
     restart: unless-stopped
 
 volumes:
