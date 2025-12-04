@@ -51,7 +51,7 @@ jobs:
         run: |
           # Exécuter une commande simple via SSM (cela générera des logs)
           aws ssm send-command \
-            --instance-ids "i-03b68d8ace4dd19a3" \
+            --instance-ids "i-010a3042024d0c468" \
             --document-name "AWS-RunShellScript" \
             --parameters 'commands=["sudo -u ubuntu bash -i -c \"cd /home/ubuntu && source .bashrc && whoami && pwd && python3 --version && which python3\" > /home/ubuntu/test.txt 2>&1"]' \
             --cloud-watch-output-config '{"CloudWatchOutputEnabled":true,"CloudWatchLogGroupName":"/aws/ssm/run-command"}' \

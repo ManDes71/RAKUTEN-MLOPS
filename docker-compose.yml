@@ -12,6 +12,7 @@ x-default-env: &default-env
   ENV: ${ENV:-dev}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   MLFLOWTRACKING_URI: http://mlflow:5000
+  MLFLOW_TRACKING_URI: http://mlflow:5000
   MLFLOW_EXPERIMENT_NAME: rakuten_classification
 
 networks:
@@ -33,7 +34,13 @@ services:
     restart: unless-stopped
 
   mlflow:
-    image: python:3.10-slim
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: docker-mlflow:local
     container_name: mlflow
     working_dir: /app
     user: "${UID:-1000}:${GID:-1000}"
@@ -111,10 +118,10 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL}
       API_WEBHOOK_URL: ${API_WEBHOOK_URL:-http://api:8000/webhooks/training-complete}
-    volumes: *shared-volumes
-    networks: [ rakuten-net ]
-    profiles: [ "cpu" ] # lance ce service par défaut 
-    command: [ "text" ]
+    volumes: *shared-volumes 
+    networks: [rakuten-net]  
+    profiles: ["cpu"]   # lance ce service par défaut 
+    command: ["all", "--lstm-epochs", "5", "--lstm-batch-size", "32", "--image-epochs", "5", "--image-batch-size", "32"]
     stdin_open: true
     tty: true
 
@@ -152,11 +159,11 @@ services:
       resources:
         reservations:
           devices:
-            - capabilities: [ "gpu" ]
-    volumes: *shared-volumes
-    networks: [ rakuten-net ]
-    profiles: [ "gpu" ] # ne se lance que si on active le profil GPU 
-    command: [ "text" ]
+            - capabilities: ["gpu"]  
+    volumes: *shared-volumes 
+    networks: [rakuten-net] 
+    profiles: ["gpu"]   # ne se lance que si on active le profil GPU 
+    command: ["text", "--lstm-epochs", "4", "--lstm-batch-size", "32", "--image-epochs", "3", "--image-batch-size", "32"]
     stdin_open: true
     tty: true
 
@@ -212,9 +219,18 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
-    volumes: *shared-volumes
-    networks: [ rakuten-net ]
-    profiles: [ "cpu" ] # lance ce service par défaut 
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
+      - ./scripts:/app/scripts
+      - ./logs:/app/logs
+      - ./api:/app/api
+      - ./mlruns:/app/mlruns
+      - ./mlflow.db:/app/mlflow.db
+      - ./.git:/app/.git
+    networks: [rakuten-net]  
+    profiles: ["cpu"]   # lance ce service par défaut 
     stdin_open: true
     tty: true
 
@@ -237,10 +253,19 @@ services:
       ARTIFACTS_DIR: /app/artifacts
     ports:
       - "8000:8000"
-    volumes: *shared-volumes
-    networks: [ rakuten-net ]
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
-    profiles: [ "cpu" ] # lance ce service par défaut 
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./models:/app/models
+      - ./scripts:/app/scripts
+      - ./logs:/app/logs
+      - ./api:/app/api
+      - ./mlruns:/app/mlruns
+      - ./mlflow.db:/app/mlflow.db
+      - ./.git:/app/.git
+    networks: [rakuten-net]
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
+    profiles: ["cpu"]   # lance ce service par défaut 
     stdin_open: true
     tty: true
 
@@ -304,6 +329,9 @@ services:
       timeout: 5s
       retries: 3
     restart: unless-stopped
+
+  # removed mlflow-proxy; mlflow will be published directly on :5000
+   
 
   node-exporter:
     image: quay.io/prometheus/node-exporter:v1.10.2

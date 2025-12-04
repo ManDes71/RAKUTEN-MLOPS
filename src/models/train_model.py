@@ -29,6 +29,18 @@ import datetime
 
 logger = logging.getLogger(__name__)
 
+# Ensure MLflow client points to tracking server if env var is set
+try:
+    _mlflow_uri = os.environ.get("MLFLOW_TRACKING_URI") or os.environ.get("MLFLOWTRACKING_URI")
+    if _mlflow_uri:
+        try:
+            mlflow.set_tracking_uri(_mlflow_uri)
+            logger.info(f"MLflow tracking URI set to {_mlflow_uri}")
+        except Exception as _e:
+            logger.debug(f"Failed to set mlflow tracking uri: {_e}")
+except Exception:
+    pass
+
 
 def get_git_commit(repo_path: str = "/app") -> str:
     """Try multiple ways to get the current git commit SHA for the repository.
@@ -88,18 +100,22 @@ def append_experience_entry(git_commit: str,
                             accuracy_lstm: Optional[float] = None,
                             accuracy_conv: Optional[float] = None,
                             accuracy_concat: Optional[float] = None,
+                            epochs: Optional[int] | None = None,
+                            batch_size: Optional[int] | None = None,
                             out_path: str = "artifacts/experiences.json") -> None:
     """Append an experience entry to a cumulative JSON file.
 
-    Entry format:
-      {
-        "date": ISO8601 UTC,
-        "git_commit": "<sha>",
-        "experience_id": "<uuid4>",
-        "accuracy_lstm": float|null,
-        "accuracy_conv": float|null,
-        "accuracy_concat": float|null
-      }
+        Entry format:
+            {
+                "date": ISO8601 UTC,
+                "git_commit": "<sha>",
+                "experience_id": "<uuid4>",
+                "accuracy_lstm": float|null,
+                "accuracy_conv": float|null,
+                "accuracy_concat": float|null,
+                "epochs": int|null,
+                "batch_size": int|null
+            }
     """
     entry = {
         "date": datetime.datetime.utcnow().isoformat() + "Z",
@@ -108,6 +124,8 @@ def append_experience_entry(git_commit: str,
         "accuracy_lstm": None if accuracy_lstm is None else float(accuracy_lstm),
         "accuracy_conv": None if accuracy_conv is None else float(accuracy_conv),
         "accuracy_concat": None if accuracy_concat is None else float(accuracy_concat),
+        "epochs": None if epochs is None else int(epochs),
+        "batch_size": None if batch_size is None else int(batch_size),
     }
 
     out_file = Path(out_path)
@@ -143,8 +161,15 @@ class TextLSTMModel:
             logger.warning("Git commit not found for LSTM run (get_git_commit returned 'unknown')")
        
 
+        mlflow.set_experiment("rakuten_classification")
         with mlflow.start_run(run_name="lstm_training", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
+            # Tag epochs and batch_size for traceability
+            try:
+                mlflow.set_tag("epochs", str(epochs))
+                mlflow.set_tag("batch_size", str(batch_size))
+            except Exception:
+                logger.debug("Failed to set epochs/batch_size tags for LSTM")
            
             # Paramètres d'entraînement (passés en argument)
             # Logger les hyperparamètres
@@ -260,7 +285,7 @@ class TextLSTMModel:
                 lstm_acc = None
 
             try:
-                append_experience_entry(git_commit=git_commit, accuracy_lstm=lstm_acc)
+                append_experience_entry(git_commit=git_commit, accuracy_lstm=lstm_acc, epochs=epochs, batch_size=batch_size)
             except Exception:
                 logger.warning("Failed to write experience entry for LSTM run")
 
@@ -279,8 +304,15 @@ class ImageMobileNetV2Model:
         # Paramètres
         num_classes = 27
 
+        mlflow.set_experiment("rakuten_classification")
         with mlflow.start_run(run_name="mobilenetv2_training", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
+            # Tag epochs and batch_size for traceability
+            try:
+                mlflow.set_tag("epochs", str(epochs))
+                mlflow.set_tag("batch_size", str(batch_size))
+            except Exception:
+                logger.debug("Failed to set epochs/batch_size tags for MobileNetV2")
            
             mlflow.log_params({
                 "base_model": "MobileNetV2",
@@ -463,7 +495,7 @@ class ImageMobileNetV2Model:
                 pass
 
             try:
-                append_experience_entry(git_commit=git_commit, accuracy_conv=conv_acc)
+                append_experience_entry(git_commit=git_commit, accuracy_conv=conv_acc, epochs=epochs, batch_size=batch_size)
             except Exception:
                 logger.warning("Failed to write experience entry for MobileNetV2 run")
 
@@ -491,7 +523,7 @@ class concatenate:
             logger.warning("Git commit not found for ensemble_prediction run (get_git_commit returned 'unknown')")
         
         
-
+        mlflow.set_experiment("rakuten_classification")
         with mlflow.start_run(run_name="ensemble_prediction", log_system_metrics=True):
             mlflow.set_tag("git_commit", git_commit)
            
@@ -568,7 +600,12 @@ class concatenate:
 
             return lstm_proba, mobilenetv2_proba, new_y_train
 
-    def optimize(self, lstm_proba, mobilenetv2_proba, y_train):
+    def optimize(self, lstm_proba, mobilenetv2_proba, y_train, X_test=None, y_test=None):
+        # NOTE :
+        # L'appel à append_experience_entry doit être fait ici (et non dans predict()),
+        # car c'est seulement après l'optimisation qu'on connaît les poids optimaux de l'ensemble
+        # et qu'on peut calculer l'accuracy finale pertinente sur le jeu de test.
+        # Appeler append_experience_entry dans predict() ne donnerait pas la vraie performance de l'ensemble optimisé.
         # Récupérer l'ID du commit git
         git_commit = get_git_commit(repo_path="/app")
         if git_commit == "unknown":
@@ -600,14 +637,13 @@ class concatenate:
                     best_accuracy = accuracy
                     best_weights = (lstm_weight, mobilenetv2_weight)
 
-                 # Logger les résultats d'optimisation
+            # Logger les résultats d'optimisation
             try:
                 mlflow.log_metrics({
                     "best_ensemble_accuracy": best_accuracy,
                     "optimal_lstm_weight": best_weights[0] if best_weights else 0.0,
                     "optimal_mobilenetv2_weight": best_weights[1] if best_weights else 0.0
                 })
-                
                 # Logger les poids optimaux comme artifact
                 if best_weights:
                     weights_dict = {
@@ -619,9 +655,44 @@ class concatenate:
             except Exception:
                 pass    
 
+            # Calculer l'accuracy finale sur X_test/y_test si fourni, sinon sur y_train
+            final_accuracy = None
+            if X_test is not None and y_test is not None:
+                # Il faut générer les prédictions sur X_test avec les poids optimaux
+                try:
+                    # Prétraitement identique à la méthode predict
+                    tokenizer = self.tokenizer
+                    lstm_model = self.lstm
+                    mobilenetv2_model = self.mobilenetv2
+
+                    test_sequences = tokenizer.texts_to_sequences(X_test["description"])
+                    test_padded_sequences = pad_sequences(
+                        test_sequences, maxlen=10, padding="post", truncating="post"
+                    )
+
+                    target_size = (224, 224, 3)
+                    images_test = X_test["image_path"].apply(
+                        lambda x: self.preprocess_image(x, target_size)
+                    )
+                    images_test = tf.convert_to_tensor(images_test.tolist(), dtype=tf.float32)
+
+                    lstm_proba_test = lstm_model.predict([test_padded_sequences])
+                    mobilenetv2_proba_test = mobilenetv2_model.predict([images_test])
+
+                    lw, mw = best_weights
+                    combined_test_pred = (lw * lstm_proba_test) + (mw * mobilenetv2_proba_test)
+                    final_pred = np.argmax(combined_test_pred, axis=1)
+                    final_accuracy = accuracy_score(y_test, final_pred)
+                except Exception as e:
+                    logger.warning(f"Failed to compute final ensemble accuracy on test set: {e}")
+                    final_accuracy = None
+            else:
+                # fallback: accuracy sur y_train (comme avant)
+                final_accuracy = best_accuracy
+
             # Enregistrer l'expérience cumulée (date, commit, id, accuracy concatenation)
             try:
-                append_experience_entry(git_commit=git_commit, accuracy_concat=best_accuracy)
+                append_experience_entry(git_commit=git_commit, accuracy_concat=final_accuracy)
             except Exception:
                 logger.warning("Failed to write experience entry for ensemble optimization")
 

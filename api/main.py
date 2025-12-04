@@ -1,8 +1,8 @@
-from fastapi import Form
+from fastapi import Form, Query
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse 
 from pydantic import BaseModel
 from typing import Optional
 from typing import List, Optional, Dict, Any
@@ -72,7 +72,7 @@ app = FastAPI(
 )
 
 
-def get_git_commit_light(repo_path: str = "/app") -> str:
+def get_git_commit_light(repo_path: str = None) -> str:
     """Lightweight method to get the current git commit SHA.
 
     Order:
@@ -85,6 +85,10 @@ def get_git_commit_light(repo_path: str = "/app") -> str:
     env_val = os.getenv("GIT_COMMIT")
     if env_val:
         return env_val.strip()
+
+    # 0) repo_path: priorité paramètre, sinon variable d'env, sinon fallback
+    if repo_path is None:
+        repo_path = os.getenv("REPO_PATH", "/app")
 
     git_dir = Path(repo_path) / ".git"
 
@@ -124,10 +128,17 @@ def get_git_commit_light(repo_path: str = "/app") -> str:
     return "unknown"
 
 
+
+
+
 @app.get("/git/commit")
-def api_git_commit():
-    """Return the current git commit SHA as JSON."""
-    sha = get_git_commit_light()
+def api_git_commit(repo_path: Optional[str] = Query(None, description="Chemin du dépôt git (optionnel, debug)", alias="repo_path")):
+    """Return the current git commit SHA as JSON.
+    - Utilise le paramètre de requête ?repo_path=... si fourni
+    - Sinon REPO_PATH (variable d'env)
+    - Sinon /app (fallback)
+    """
+    sha = get_git_commit_light(repo_path=repo_path)
     return {"git_commit": sha}
 
 # CORS middleware
@@ -256,6 +267,120 @@ async def health_check():
         model_loaded=model_loader.is_loaded() if model_loader else False,
         version="1.0.0"
     )
+
+
+# ----------------- Experiments endpoints -----------------
+class ExperienceItem(BaseModel):
+    date: Optional[str]
+    git_commit: Optional[str]
+    experience_id: Optional[str]
+    accuracy_lstm: Optional[float] = None
+    accuracy_conv: Optional[float] = None
+    accuracy_concat: Optional[float] = None
+    epochs: Optional[int] = None
+    batch_size: Optional[int] = None
+
+
+class DeployRequest(BaseModel):
+    action: Optional[str] = "git"  # 'git' or 'webhook'
+    webhook_url: Optional[str] = None
+    dry_run: Optional[bool] = True
+
+
+class DeployResponse(BaseModel):
+    command: Optional[str] = None
+    webhook_status: Optional[int] = None
+    webhook_response: Optional[Dict[str, Any]] = None
+    message: Optional[str] = None
+
+
+def _load_experiences_file() -> list:
+    path = Path(ARTIFACTS_DIR) / "experiences.json"
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text())
+        if isinstance(data, list):
+            return data
+        return []
+    except Exception as e:
+        logger.error(f"Failed to read experiences.json: {e}")
+        return []
+
+
+@app.get("/experiences", response_model=List[ExperienceItem])
+async def list_experiences(limit: Optional[int] = 100):
+    """Retourne la liste des expériences enregistrées (triée par date desc)."""
+    data = await asyncio.to_thread(_load_experiences_file)
+    # Try to sort by date if available
+    try:
+        data_sorted = sorted(data, key=lambda x: x.get("date") or "", reverse=True)
+    except Exception:
+        data_sorted = data
+    if limit is not None:
+        data_sorted = data_sorted[: int(limit)]
+    return data_sorted
+
+
+@app.get("/experiences/{experience_id}", response_model=ExperienceItem)
+async def get_experience(experience_id: str):
+    """Retourne le détail d'une expérience par `experience_id`."""
+    data = await asyncio.to_thread(_load_experiences_file)
+    for item in data:
+        if item.get("experience_id") == experience_id:
+            return item
+    raise HTTPException(status_code=404, detail="Experience not found")
+
+
+@app.post("/experiences/{experience_id}/deploy", response_model=DeployResponse)
+async def deploy_experience(experience_id: str, body: DeployRequest):
+    """Return a git command to checkout the commit for the experience or trigger a webhook.
+
+    - action: 'git' (default) returns a command string to checkout the commit.
+    - action: 'webhook' sends a POST to `webhook_url` with `{experience_id, git_commit}` payload.
+    """
+    data = await asyncio.to_thread(_load_experiences_file)
+    item = None
+    for it in data:
+        if it.get("experience_id") == experience_id:
+            item = it
+            break
+    if not item:
+        raise HTTPException(status_code=404, detail="Experience not found")
+
+    git_commit = item.get("git_commit")
+    if not git_commit:
+        raise HTTPException(status_code=400, detail="No git_commit recorded for this experience")
+
+    # Prepare a safe git command suggestion (dry-run default)
+    git_cmd = f"git fetch --all && git checkout {git_commit}"
+
+    if body.action is None or body.action == "git":
+        msg = "Dry-run: command provided. Execute on your deploy host to checkout the commit."
+        if body.dry_run is False:
+            msg = "Command provided; dry_run disabled. Execute on deploy host."
+        return DeployResponse(command=git_cmd, message=msg)
+
+    if body.action == "webhook":
+        if not body.webhook_url:
+            raise HTTPException(status_code=400, detail="webhook_url is required for action=webhook")
+
+        payload = {"experience_id": experience_id, "git_commit": git_commit}
+        try:
+            # Use stdlib to avoid adding external deps
+            import urllib.request as _ur
+            import json as _json
+
+            req = _ur.Request(body.webhook_url, data=_json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+            with _ur.urlopen(req, timeout=15) as resp:
+                resp_body = resp.read().decode(errors="ignore")
+                status = resp.getcode()
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"Webhook request failed: {e}")
+
+        return DeployResponse(command=git_cmd, webhook_status=status, webhook_response={"body": resp_body}, message="Webhook delivered")
+
+    raise HTTPException(status_code=400, detail="Unsupported action")
 
 @app.post("/predict/text", response_model=PredictionResponse)
 async def predict_text(

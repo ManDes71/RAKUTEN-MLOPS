@@ -51,3 +51,4 @@ USER appuser
 # Commande par défaut : exécuter le script de training
 ENTRYPOINT ["python", "pipelines/train.py"]
 CMD ["text"]
+
