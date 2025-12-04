@@ -158,6 +158,8 @@ make train-gpu               # Entraînement GPU
 make predict                 # Prédictions sur test
 make api                     # Lancer API FastAPI
 
+make check-git-tag
+
 # ── Monitoring ──────────────────────────────────
 make monitoring              # Prometheus + Grafana + Pushgateway
 make worker                  # Worker queue Redis (training via API)
@@ -325,6 +327,19 @@ make worker              # Écoute la queue Redis
 ```
 
 ### Utilisation de l'API
+
+### Exemple de test avec l'API
+
+Accédez à http://localhost:8000/docs et testez avec :
+
+**Texte :**
+```
+Exacompta Boîte De 24 Onglets Alphabétiques À Fenêtre 36mm De Largeur Noir,Exacompta Boîte de 24 onglets alphabétiques à fenêtre
+```
+
+**Image :**
+```
+image_1005548636_product_*.jpg
 
 **1. Déclencher un entraînement**
 ```bash
@@ -649,3 +664,4 @@ make prune                   # Nettoyage des ressources Docker
 docker compose restart node-exporter && sleep 5
 
 
+ajoute une route POST /experiences/{id}/deploy qui renvoie la commande Git (ou déclenche un webhook) pour déployer le commit

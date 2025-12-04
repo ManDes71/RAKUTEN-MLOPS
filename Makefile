@@ -6,6 +6,7 @@ SERVICE_PREPROCESS = preprocess
 SERVICE_TRAIN = train
 SERVICE_TRAIN_GPU = traingpu
 SERVICE_PREDICT = predict
+SERVICE_PREDICT_CPU = predict-cpu
 SERVICE_TEST = test
 SERVICE_API = api
 SERVICE_DRIFT_MONITOR = drift-monitor
@@ -44,9 +45,14 @@ build-train: ## Construire uniquement l'image de training
 	@echo "$(GREEN)Construction de l'image de training...$(NC)"
 	docker compose -f $(COMPOSE_FILE) build $(SERVICE_TRAIN)
 
-build-predict: ## Construire uniquement l'image de prédiction
-	@echo "$(GREEN)Construction de l'image de prédiction...$(NC)"
+
+build-predict: ## Construire uniquement l'image de prédiction GPU
+	@echo "$(GREEN)Construction de l'image de prédiction GPU...$(NC)"
 	docker compose -f $(COMPOSE_FILE) build $(SERVICE_PREDICT)
+
+build-predict-cpu: ## Construire uniquement l'image de prédiction CPU
+	@echo "$(GREEN)Construction de l'image de prédiction CPU...$(NC)"
+	docker compose -f $(COMPOSE_FILE) build $(SERVICE_PREDICT_CPU)
 
 build-api: ## Construire uniquement l'image de l'API
 	@echo "$(GREEN)Construction de l'image de l'API...$(NC)"
@@ -88,18 +94,26 @@ train-bg: ## Lancer l'entraînement CPU en arrière-plan
 	@echo "$(GREEN)Démarrage de l'entraînement CPU en arrière-plan...$(NC)"
 	docker compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_TRAIN)
 
-predict: ## Lancer la prédiction (mode interactif)
-	@echo "$(GREEN)Démarrage de la prédiction...$(NC)"
-	docker compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT)
 
-predict-bg: ## Lancer la prédiction en arrière-plan
-	@echo "$(GREEN)Démarrage de la prédiction en arrière-plan...$(NC)"
-	docker compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
+predict: ## Lancer la prédiction CPU (mode interactif)
+	@echo "$(GREEN)Démarrage de la prédiction CPU...$(NC)"
+	docker compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT_CPU)
+
+predict-bg: ## Lancer la prédiction CPU en arrière-plan
+	@echo "$(GREEN)Démarrage de la prédiction CPU en arrière-plan...$(NC)"
+	docker compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT_CPU)
 
 predict-gpu: ## Lancer la prédiction GPU (mode interactif)
 	@echo "$(GREEN)Démarrage de la prédiction GPU...$(NC)"
 	docker compose --profile gpu -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT)
 
+predict-gpu-bg: ## Lancer la prédiction GPU en arrière-plan
+	@echo "$(GREEN)Démarrage de la prédiction GPU en arrière-plan...$(NC)"
+	docker compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
+
+predict-gpu: ## Lancer la prédiction GPU (mode interactif)
+	@echo "$(GREEN)Démarrage de la prédiction GPU...$(NC)"
+	docker compose --profile gpu -f $(COMPOSE_FILE) up --build $(SERVICE_PREDICT)
 predict-gpu-bg: ## Lancer la prédiction GPU en arrière-plan
 	@echo "$(GREEN)Démarrage de la prédiction GPU en arrière-plan...$(NC)"
 	docker compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
