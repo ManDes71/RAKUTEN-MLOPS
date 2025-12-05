@@ -111,7 +111,7 @@ with DAG(
     # Étape 2: Prédictions
     predict = BashOperator(
         task_id='predict',
-        bash_command=f'cd {PROJECT_DIR} && make predict',
+        bash_command=f'cd {PROJECT_DIR} && make inference',
         env={'PATH': '/usr/local/bin:/usr/bin:/bin'}
     )
     

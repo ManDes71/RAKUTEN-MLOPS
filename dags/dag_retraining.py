@@ -137,7 +137,7 @@ with DAG(
     # Étape 5a: Versioning avec DVC (si modèle validé)
     dvc_add = BashOperator(
         task_id='version_with_dvc',
-        bash_command=f'cd {PROJECT_DIR} && dvc add models/*.h5 models/*.pkl && dvc push'
+        bash_command=f'cd {PROJECT_DIR} && dvc add models/*.keras models/*.pkl && dvc push'
     )
     
     # Étape 5b: Skip si modèle pas assez bon

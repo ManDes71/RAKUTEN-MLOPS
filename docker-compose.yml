@@ -195,6 +195,29 @@ services:
     stdin_open: true
     tty: true
 
+  inference:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.predict
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: docker-predict:latest
+    container_name: ml-inference
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      <<: *default-env
+      PYTHONPATH: /app:/app/src
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      MODELS_DIR: /app/models
+      ARTIFACTS_DIR: /app/artifacts
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+    profiles: [ "cpu" ]
+    stdin_open: true
+    tty: true
+
   test:
     build:
       context: .
