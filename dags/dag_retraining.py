@@ -25,25 +25,38 @@ default_args = {
 }
 
 def download_data():
-    """Télécharge les nouvelles données et l'historique depuis S3"""
+    """Télécharge les nouvelles données depuis S3"""
     s3 = boto3.client('s3', region_name=S3_REGION)
-    os.makedirs(os.path.join(TRAINING_DIR, 'new'), exist_ok=True)
-    os.makedirs(os.path.join(TRAINING_DIR, 'historical'), exist_ok=True)
+    os.makedirs(os.path.join(TRAINING_DIR, 'last-week'), exist_ok=True)
+    os.makedirs(os.path.join(TRAINING_DIR, 'simulated_weeks'), exist_ok=True)
     
-    # Télécharger nouvelles données preprocessées
-    response = s3.list_objects_v2(Bucket=S3_BUCKET, Prefix=S3_PREFIX)
+    # Télécharger TOUS les fichiers de last-week
+    print("📥 Téléchargement des fichiers de last-week...")
+    response = s3.list_objects_v2(Bucket=S3_BUCKET, Prefix='last-week/')
+    files_downloaded = 0
     for obj in response.get('Contents', []):
-        filename = obj['Key'].split('/')[-1]
-        if filename.endswith('.csv') and 'historical' not in obj['Key']:
-            s3.download_file(S3_BUCKET, obj['Key'], os.path.join(TRAINING_DIR, 'new', filename))
+        key = obj['Key']
+        filename = key.split('/')[-1]
+        
+        # Ignorer le dossier lui-même
+        if filename:
+            local_path = os.path.join(TRAINING_DIR, 'last-week', filename)
+            s3.download_file(S3_BUCKET, key, local_path)
+            print(f"  ✅ {filename}")
+            files_downloaded += 1
     
-    # Télécharger données historiques
+    print(f"📊 {files_downloaded} fichiers téléchargés depuis last-week/")
+    
+    # Télécharger used_indice.json de simulated_weeks
+    print("📥 Téléchargement de used_indice.json...")
     s3.download_file(
         S3_BUCKET,
-        'preprocessed/historical/training_data.csv',
-        os.path.join(TRAINING_DIR, 'historical', 'training_data.csv')
+        'simulated_weeks/used_indice.json',
+        os.path.join(TRAINING_DIR, 'simulated_weeks', 'used_indice.json')
     )
-    print("Données téléchargées")
+    print("  ✅ used_indice.json")
+    
+    print("✅ Téléchargement terminé")
 
 def concat_data():
     """Concatène les nouvelles données avec l'historique"""
