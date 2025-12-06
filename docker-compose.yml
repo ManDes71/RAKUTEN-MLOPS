@@ -251,6 +251,7 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
+      API_KEY: ${API_KEY:-votre_cle_secrete}
     ports:
       - "8000:8000"
     volumes:
