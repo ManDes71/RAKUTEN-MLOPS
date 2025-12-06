@@ -47,38 +47,85 @@ def download_data():
     
     print(f"📊 {files_downloaded} fichiers téléchargés depuis last-week/")
     
-    # Télécharger used_indice.json de simulated_weeks
-    print("📥 Téléchargement de used_indice.json...")
+    # Télécharger used_indices.json de simulated_weeks
+    print("📥 Téléchargement de used_indices.json...")
     s3.download_file(
         S3_BUCKET,
-        'simulated_weeks/used_indice.json',
-        os.path.join(TRAINING_DIR, 'simulated_weeks', 'used_indice.json')
+        'simulated_weeks/used_indices.json',
+        os.path.join(TRAINING_DIR, 'simulated_weeks', 'used_indices.json')
     )
-    print("  ✅ used_indice.json")
+    print("  ✅ used_indices.json")
     
-    print("✅ Téléchargement terminé")
+    # Télécharger historical.csv depuis S3 s'il existe (accumulation progressive)
+    print("\n📥 Vérification de historical.csv sur S3...")
+    historical_s3_key = 'training/historical.csv'
+    historical_local_path = os.path.join(TRAINING_DIR, 'historical_from_s3.csv')
+    
+    try:
+        s3.head_object(Bucket=S3_BUCKET, Key=historical_s3_key)
+        # Le fichier existe, le télécharger
+        s3.download_file(S3_BUCKET, historical_s3_key, historical_local_path)
+        print(f"  ✅ historical.csv téléchargé depuis S3")
+        print(f"  📊 Ce fichier contient l'historique accumulé (S0 + S1 + ... + Sn)")
+        
+        # Créer un flag pour indiquer que historical existe sur S3
+        with open(os.path.join(TRAINING_DIR, 'historical_exists.flag'), 'w') as f:
+            f.write('true')
+    except:
+        print(f"  ℹ️  historical.csv n'existe pas encore sur S3")
+        print(f"  📝 Première exécution : reconstruction depuis used_indices.json")
+        
+        # Créer un flag pour indiquer que historical n'existe pas sur S3
+        with open(os.path.join(TRAINING_DIR, 'historical_exists.flag'), 'w') as f:
+            f.write('false')
+    
+    print("\n✅ Téléchargement terminé")
 
 def reconstruct_historical():
-    """Reconstruit les données historiques à partir de used_indices.json"""
+    """Reconstruit ou charge les données historiques"""
     import sys
     sys.path.insert(0, PROJECT_DIR)
     
-    from src.features.used_feature import HistoricalDataReconstructor
+    # Vérifier si historical.csv existe sur S3
+    flag_path = os.path.join(TRAINING_DIR, 'historical_exists.flag')
+    with open(flag_path, 'r') as f:
+        historical_exists = f.read().strip() == 'true'
     
-    print("🔄 Reconstruction des données historiques...")
+    if historical_exists:
+        # Utiliser le fichier téléchargé depuis S3
+        print("📂 Utilisation de historical.csv depuis S3 (accumulation progressive)")
+        historical_from_s3 = os.path.join(TRAINING_DIR, 'historical_from_s3.csv')
+        historical_output = os.path.join(TRAINING_DIR, 'historical.csv')
+        
+        # Copier le fichier
+        import shutil
+        shutil.copy(historical_from_s3, historical_output)
+        
+        # Afficher les statistiques
+        df = pd.read_csv(historical_output)
+        print(f"  ✅ {len(df)} échantillons chargés depuis S3")
+        print(f"  📊 Cet historique contient : S0 + S1 + ... + Sn")
+        
+    else:
+        # Première exécution : reconstruire depuis used_indices.json
+        print("🔄 Première exécution : reconstruction depuis used_indices.json")
+        
+        from src.features.used_feature import HistoricalDataReconstructor
+        
+        reconstructor = HistoricalDataReconstructor(
+            data_dir=os.path.join(PROJECT_DIR, "data/preprocessed"),
+            indices_file=os.path.join(TRAINING_DIR, 'simulated_weeks', 'used_indices.json')
+        )
+        
+        # Reconstruire et sauvegarder dans TRAINING_DIR
+        historical_df = reconstructor.reconstruct_historical_data(
+            output_path=os.path.join(TRAINING_DIR, 'historical.csv')
+        )
+        
+        print(f"  ✅ Données historiques reconstruites: {len(historical_df)} échantillons")
+        print(f"  📊 Base initiale : S0")
     
-    reconstructor = HistoricalDataReconstructor(
-        data_dir=os.path.join(PROJECT_DIR, "data/preprocessed"),
-        indices_file=os.path.join(TRAINING_DIR, 'simulated_weeks', 'used_indices.json')
-    )
-    
-    # Reconstruire et sauvegarder dans TRAINING_DIR
-    historical_df = reconstructor.reconstruct_historical_data(
-        output_path=os.path.join(TRAINING_DIR, 'historical.csv')
-    )
-    
-    print(f"✅ Données historiques reconstruites: {len(historical_df)} échantillons")
-    return historical_df
+    print("✅ Données historiques prêtes")
 
 def concat_data():
     """Concatène les données historiques avec les nouvelles données de la semaine"""
@@ -165,14 +212,38 @@ def compare_models():
         return 'skip_deployment'
 
 def upload_combined_data():
-    """Upload le dataset combiné vers S3 comme nouvel historique"""
+    """Upload le dataset combiné vers S3 comme nouvel historique (accumulation progressive)"""
     s3 = boto3.client('s3', region_name=S3_REGION)
+    
+    print("\n" + "="*60)
+    print("MISE À JOUR DE L'HISTORIQUE SUR S3")
+    print("="*60)
+    
+    combined_path = os.path.join(TRAINING_DIR, 'combined_data.csv')
+    
+    # Vérifier que le fichier existe
+    if not os.path.exists(combined_path):
+        raise FileNotFoundError(f"Fichier combined_data.csv non trouvé: {combined_path}")
+    
+    # Afficher les statistiques avant upload
+    df_combined = pd.read_csv(combined_path)
+    print(f"📊 Dataset à uploader:")
+    print(f"  - Nombre d'échantillons: {len(df_combined)}")
+    print(f"  - Colonnes: {list(df_combined.columns)}")
+    
+    # Upload vers S3 comme nouveau historical.csv
+    s3_key = 'training/historical.csv'
+    print(f"\n📤 Upload vers S3: s3://{S3_BUCKET}/{s3_key}")
+    
     s3.upload_file(
-        os.path.join(TRAINING_DIR, 'combined_data.csv'),
+        combined_path,
         S3_BUCKET,
-        'preprocessed/historical/training_data.csv'
+        s3_key
     )
-    print("Historique mis à jour sur S3")
+    
+    print(f"✅ Historique mis à jour sur S3")
+    print(f"📝 Prochaine exécution utilisera ce fichier (S0 + S1 + ... + Sn + Sn+1)")
+    print("="*60)
 
 with DAG(
     'retraining',
@@ -201,11 +272,14 @@ with DAG(
         python_callable=concat_data
     )
     
-    # Étape 3: Entraîner le modèle
+    # Étape 3: Entraîner le modèle en mode retrain
     train = BashOperator(
         task_id='train_model',
-        bash_command=f'cd {PROJECT_DIR} && make train-gpu',
-        env={'PATH': '/usr/local/bin:/usr/bin:/bin'}
+        bash_command=f'cd {PROJECT_DIR} && TRAIN_MODE=retrain make train-gpu',
+        env={
+            'PATH': '/usr/local/bin:/usr/bin:/bin',
+            'TRAIN_MODE': 'retrain'  # Mode retrain pour split_train_test
+        }
     )
     
     # Étape 4: Comparer les modèles

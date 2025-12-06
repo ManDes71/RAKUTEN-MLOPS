@@ -61,9 +61,21 @@ def step_2_copy_raw_to_preprocessed():
 def step_3_build_features_and_dump():
     # Charge depuis data/preprocessed, split et prétraite (texte + images), puis sauvegarde artefacts
     print(f"▶️  Features → artifacts ({ARTIFACTS_DIR})")
+    
+    # Lire le mode d'entraînement depuis les variables d'environnement
+    train_mode = os.environ.get("TRAIN_MODE", "initial")
+    print(f"📊 Mode d'entraînement: {train_mode}")
+    
     importer = DataImporter(filepath=PREPROC_DIR)
     df = importer.load_data()  # écrit models/mapper.pkl au passage
-    X_train, X_val, X_test, y_train, y_val, y_test = importer.split_train_test(df)
+    
+    # Utiliser le mode approprié pour split_train_test
+    save_indices = (train_mode == 'initial')  # Sauvegarder uniquement pour initial
+    X_train, X_val, X_test, y_train, y_val, y_test = importer.split_train_test(
+        df, 
+        mode=train_mode,
+        save_used_indices=save_indices
+    )
 
     text_pre = TextPreprocessor()
     img_pre  = ImagePreprocessor(filepath=os.path.join(PREPROC_DIR, "image_train"))
