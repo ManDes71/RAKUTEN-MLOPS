@@ -58,21 +58,82 @@ def download_data():
     
     print("✅ Téléchargement terminé")
 
+def reconstruct_historical():
+    """Reconstruit les données historiques à partir de used_indices.json"""
+    import sys
+    sys.path.insert(0, PROJECT_DIR)
+    
+    from src.features.used_feature import HistoricalDataReconstructor
+    
+    print("🔄 Reconstruction des données historiques...")
+    
+    reconstructor = HistoricalDataReconstructor(
+        data_dir=os.path.join(PROJECT_DIR, "data/preprocessed"),
+        indices_file=os.path.join(TRAINING_DIR, 'simulated_weeks', 'used_indices.json')
+    )
+    
+    # Reconstruire et sauvegarder dans TRAINING_DIR
+    historical_df = reconstructor.reconstruct_historical_data(
+        output_path=os.path.join(TRAINING_DIR, 'historical.csv')
+    )
+    
+    print(f"✅ Données historiques reconstruites: {len(historical_df)} échantillons")
+    return historical_df
+
 def concat_data():
-    """Concatène les nouvelles données avec l'historique"""
-    # Charger historique
-    df_historical = pd.read_csv(os.path.join(TRAINING_DIR, 'historical', 'training_data.csv'))
+    """Concatène les données historiques avec les nouvelles données de la semaine"""
+    print("\n" + "="*60)
+    print("CONCATÉNATION DES DONNÉES")
+    print("="*60)
     
-    # Charger nouvelles données
-    new_dir = os.path.join(TRAINING_DIR, 'new')
-    new_files = [os.path.join(new_dir, f) for f in os.listdir(new_dir) if f.endswith('.csv')]
-    df_new = pd.concat([pd.read_csv(f) for f in new_files], ignore_index=True)
+    # Charger les données historiques reconstruites
+    print("📥 Chargement des données historiques...")
+    historical_path = os.path.join(TRAINING_DIR, 'historical.csv')
+    df_historical = pd.read_csv(historical_path)
+    print(f"  ✅ {len(df_historical)} échantillons historiques")
     
-    # Concaténer
-    df_combined = pd.concat([df_historical, df_new], ignore_index=True)
-    df_combined.to_csv(os.path.join(TRAINING_DIR, 'combined_data.csv'), index=False)
+    # Charger les nouvelles données de la semaine
+    print("📥 Chargement des nouvelles données de la semaine...")
+    last_week_dir = os.path.join(TRAINING_DIR, 'last-week')
     
-    print(f"Données concaténées: {len(df_combined)} lignes")
+    # Charger X_week.csv
+    x_week_path = os.path.join(last_week_dir, 'X_week.csv')
+    if not os.path.exists(x_week_path):
+        raise FileNotFoundError(f"Fichier X_week.csv non trouvé: {x_week_path}")
+    df_x_week = pd.read_csv(x_week_path)
+    
+    # Charger Y_week.csv
+    y_week_path = os.path.join(last_week_dir, 'Y_week.csv')
+    if not os.path.exists(y_week_path):
+        raise FileNotFoundError(f"Fichier Y_week.csv non trouvé: {y_week_path}")
+    df_y_week = pd.read_csv(y_week_path)
+    
+    # Vérifier que X et Y ont le même nombre de lignes
+    if len(df_x_week) != len(df_y_week):
+        raise ValueError(f"Incohérence: X_week ({len(df_x_week)}) != Y_week ({len(df_y_week)})")
+    
+    # Combiner X et Y de la semaine
+    df_new_week = pd.concat([df_x_week, df_y_week], axis=1)
+    print(f"  ✅ {len(df_new_week)} nouveaux échantillons de la semaine")
+    
+    # Concaténer historique + nouvelle semaine
+    print("🔗 Concaténation des données...")
+    df_combined = pd.concat([df_historical, df_new_week], ignore_index=True)
+    
+    # Sauvegarder le dataset combiné
+    combined_path = os.path.join(TRAINING_DIR, 'combined_data.csv')
+    df_combined.to_csv(combined_path, index=False)
+    
+    print(f"\n📊 Résumé:")
+    print(f"  - Données historiques: {len(df_historical)} échantillons")
+    print(f"  - Nouvelles données: {len(df_new_week)} échantillons")
+    print(f"  - Total combiné: {len(df_combined)} échantillons")
+    print(f"  - Fichier sauvegardé: {combined_path}")
+    
+    print("\n" + "="*60)
+    print("✅ CONCATÉNATION TERMINÉE")
+    print("="*60)
+
 
 def compare_models():
     """Compare F1-score du nouveau modèle vs ancien"""
@@ -128,6 +189,12 @@ with DAG(
         python_callable=download_data
     )
     
+    # Étape 1.5: Reconstruire les données historiques
+    reconstruct = PythonOperator(
+        task_id='reconstruct_historical',
+        python_callable=reconstruct_historical
+    )
+    
     # Étape 2: Concaténer les données
     concat = PythonOperator(
         task_id='concat_data',
@@ -177,6 +244,6 @@ with DAG(
     )
     
     # Définir l'ordre des tâches
-    download >> concat >> train >> compare
+    download >> reconstruct >> concat >> train >> compare
     compare >> dvc_add >> git_commit >> update_historical
     compare >> skip
