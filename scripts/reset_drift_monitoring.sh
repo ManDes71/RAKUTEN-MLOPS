@@ -7,7 +7,7 @@ echo "🧹 Nettoyage du drift monitoring..."
 
 # 1. Reset de l'index de rotation. Le 1er step du dag hebdo effectue la rotation
 echo "📝 Reset de l'index de rotation..."
-echo '{"next_index": 3}' > artifacts/simulated_weeks_state.json
+echo '{"next_index": 0}' > artifacts/simulated_weeks_state.json
 
 # 2. Copie de week_00 sur S3 (rotation S3 → S3)
 echo "☁️  Copie de week_00 vers S3/last-week..."

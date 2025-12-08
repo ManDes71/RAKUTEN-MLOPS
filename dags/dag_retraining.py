@@ -104,12 +104,6 @@ with DAG(
         env={'PATH': '/usr/local/bin:/usr/bin:/bin', 'TRAIN_MODE': 'retrain'}
     )
     
-    # predict = BashOperator(
-    #     task_id='predict',
-    #     bash_command=f'cd {PROJECT_DIR} && docker compose --profile gpu up inference',
-    #     env={'PATH': '/usr/local/bin:/usr/bin:/bin'}
-    # )
-    
     # Étape 2: Comparer les modèles
     compare = BranchPythonOperator(
         task_id='compare_models',
