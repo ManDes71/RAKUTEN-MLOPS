@@ -74,6 +74,7 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       <<: *default-env
+      TRAIN_MODE: ${TRAIN_MODE:-initial}
       PYTHONPATH: /app:/app/src
       PYTHONUNBUFFERED: 1
       PYTHONDONTWRITEBYTECODE: 1
@@ -105,6 +106,7 @@ services:
         condition: service_started
     environment:
       <<: *default-env
+      TRAIN_MODE: ${TRAIN_MODE:-initial}
       PYTHONPATH: /app:/app/src
       PYTHONUNBUFFERED: 1
       PYTHONDONTWRITEBYTECODE: 1
@@ -118,10 +120,10 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL}
       API_WEBHOOK_URL: ${API_WEBHOOK_URL:-http://api:8000/webhooks/training-complete}
-    volumes: *shared-volumes 
-    networks: [rakuten-net]  
-    profiles: ["cpu"]   # lance ce service par défaut 
-    command: ["all", "--lstm-epochs", "5", "--lstm-batch-size", "32", "--image-epochs", "5", "--image-batch-size", "32"]
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+    profiles: [ "cpu" ] # lance ce service par défaut 
+    command: [ "all", "--lstm-epochs", "5", "--lstm-batch-size", "32", "--image-epochs", "1", "--image-batch-size", "32" ]
     stdin_open: true
     tty: true
 
@@ -142,6 +144,7 @@ services:
         condition: service_started
     environment:
       <<: *default-env
+      TRAIN_MODE: ${TRAIN_MODE:-initial}
       NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
       PYTHONPATH: /app:/app/src
       PYTHONUNBUFFERED: 1
@@ -159,11 +162,11 @@ services:
       resources:
         reservations:
           devices:
-            - capabilities: ["gpu"]  
-    volumes: *shared-volumes 
-    networks: [rakuten-net] 
-    profiles: ["gpu"]   # ne se lance que si on active le profil GPU 
-    command: ["text", "--lstm-epochs", "4", "--lstm-batch-size", "32", "--image-epochs", "3", "--image-batch-size", "32"]
+            - capabilities: [ "gpu" ]
+    volumes: *shared-volumes
+    networks: [ rakuten-net ]
+    profiles: [ "gpu" ] # ne se lance que si on active le profil GPU 
+    command: [ "text", "--lstm-epochs", "5", "--lstm-batch-size", "32", "--image-epochs", "1", "--image-batch-size", "32" ]
     stdin_open: true
     tty: true
 
@@ -252,8 +255,8 @@ services:
       - ./mlruns:/app/mlruns
       - ./mlflow.db:/app/mlflow.db
       - ./.git:/app/.git
-    networks: [rakuten-net]  
-    profiles: ["cpu"]   # lance ce service par défaut 
+    networks: [ rakuten-net ]
+    profiles: [ "cpu" ] # lance ce service par défaut 
     stdin_open: true
     tty: true
 
@@ -286,9 +289,9 @@ services:
       - ./mlruns:/app/mlruns
       - ./mlflow.db:/app/mlflow.db
       - ./.git:/app/.git
-    networks: [rakuten-net]
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000  
-    profiles: ["cpu"]   # lance ce service par défaut 
+    networks: [ rakuten-net ]
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    profiles: [ "cpu" ] # lance ce service par défaut 
     stdin_open: true
     tty: true
 
@@ -354,7 +357,7 @@ services:
     restart: unless-stopped
 
   # removed mlflow-proxy; mlflow will be published directly on :5000
-   
+
 
   node-exporter:
     image: quay.io/prometheus/node-exporter:v1.10.2

@@ -4,6 +4,7 @@ import pickle, argparse
 import json
 import subprocess
 from pathlib import Path
+import pandas as pd
 
 # 1) import / copy
 from src.data.import_raw_data import main as import_raw_main  # va remplir data/raw
@@ -61,25 +62,77 @@ def step_2_copy_raw_to_preprocessed():
 def step_3_build_features_and_dump():
     # Charge depuis data/preprocessed, split et prétraite (texte + images), puis sauvegarde artefacts
     print(f"▶️  Features → artifacts ({ARTIFACTS_DIR})")
-    
-    # Lire le mode d'entraînement depuis les variables d'environnement
-    train_mode = os.environ.get("TRAIN_MODE", "initial")
-    print(f"📊 Mode d'entraînement: {train_mode}")
-    
     importer = DataImporter(filepath=PREPROC_DIR)
     df = importer.load_data()  # écrit models/mapper.pkl au passage
-    
-    # Utiliser le mode approprié pour split_train_test
-    save_indices = (train_mode == 'initial')  # Sauvegarder uniquement pour initial
-    X_train, X_val, X_test, y_train, y_val, y_test = importer.split_train_test(
-        df, 
-        mode=train_mode,
-        save_used_indices=save_indices
-    )
+    X_train, X_val, X_test, y_train, y_val, y_test = importer.split_train_test(df)
+
+    train_mode = os.environ.get("TRAIN_MODE", "initial")
+    print(f"🔄 Mode d'entraînement détecté : {train_mode}")
+
+    # On réinitialise le training set si on aborde la première semaine 
+    # simulée (cas d'une rotation complète)
+    path_state = "artifacts/simulated_weeks_state.json"
+    if os.path.exists(path_state):
+        with open(path_state, "r") as f:
+            state = json.load(f)
+
+    if train_mode != "initial":
+
+        # Charger les données de la semaine précédente avec l'index original
+        X_week = pd.read_csv("data/last-week/X_week.csv", index_col=0)
+        y_week = pd.read_csv("data/last-week/Y_week.csv", index_col=0)
+        print("next_index : ", state["next_index"])
+        print(f"📅 Chargement semaine précédente : {len(X_week)} échantillons")
+
+        # Charger les données d'entraînement existantes éventuellement additionnées de nouvelles données
+        if os.path.exists(os.path.join(PREPROC_DIR,"X_train.csv")):
+            X_train = pd.read_csv(os.path.join(PREPROC_DIR,"X_train.csv"))
+            y_train = pd.read_csv(os.path.join(PREPROC_DIR,"y_train.csv"))
+            print(f"📥 Dataset existant chargé : {X_train.shape[0]} lignes")
+        else:
+            print(f"⚠ Aucun dataset existant trouvé.")
+
+        # Ajouter les nouvelles données issues de la semaine précédente 
+        # via leur index d'origine au dataset existant
+        print(f"🔍 Extraction des données originales via indices...")
+        X_new = df.loc[X_week.index, ["description", "productid", "imageid"]]
+        y_new = df.loc[y_week.index, ["prdtypecode"]]
+        
+        print(f"   - X_new shape: {X_new.shape}")
+        print(f"   - y_new shape: {y_new.shape}")
+
+        # Concaténer avec les données d'entraînement existantes
+        old_size = len(X_train)
+        X_train = pd.concat([X_train, X_new], ignore_index=True)
+        y_train = pd.concat([y_train, y_new], ignore_index=True)
+        new_size = len(X_train)
+        
+        print(f"📈 Enrichissement terminé : {old_size} -> {new_size} (+{new_size - old_size} échantillons)")
+        
+        # Petit check de distribution
+        print("📊 Distribution des classes après enrichissement :")
+        print(y_train["prdtypecode"].value_counts().sort_index().head()) # Affiche les 5 premières classes
+
+    else:
+        print("ℹ Mode initial : Pas d'enrichissement avec les données de la semaine précédente.")
+
+    print(type(y_train))
+    print(y_train.shape)
+    print(y_train.head())
+    if state.get("next_index") == 0:
+        print("🔄 Détection d'un nouveau cycle (index 0) : Réinitialisation du dataset d'entraînement.")
+        if os.path.exists(os.path.join(PREPROC_DIR,"X_train.csv")):
+            os.remove(os.path.join(PREPROC_DIR,"X_train.csv"))
+        if os.path.exists(os.path.join(PREPROC_DIR,"y_train.csv")):
+            os.remove(os.path.join(PREPROC_DIR,"y_train.csv"))
+    else:
+        # On accumule les données d'entraînement
+        X_train.to_csv(os.path.join(PREPROC_DIR,"X_train.csv"), index=False)
+        pd.DataFrame(y_train, columns=["prdtypecode"]).to_csv(os.path.join(PREPROC_DIR,"y_train.csv"), index=True)
 
     text_pre = TextPreprocessor()
     img_pre  = ImagePreprocessor(filepath=os.path.join(PREPROC_DIR, "image_train"))
-
+    
     text_pre.preprocess_text_in_df(X_train, columns=["description"])
     text_pre.preprocess_text_in_df(X_val,   columns=["description"])
     img_pre.preprocess_images_in_df(X_train)

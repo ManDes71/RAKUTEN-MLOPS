@@ -161,7 +161,6 @@ class DriftSimulator:
         X_week = week_df[self._feature_columns]
         y_week = week_df[[self._id_column, "prdtypecode"]]
 
-        # Fichiers sans suffixe _week
         X_path = week_dir / "X_week.csv"
         y_path = week_dir / "Y_week.csv"
         meta_path = week_dir / "metadata.json"
@@ -175,6 +174,7 @@ class DriftSimulator:
             "sample_size": len(week_df),
             "n_classes": week_df["prdtypecode"].nunique(),
             "class_distribution": week_df["prdtypecode"].value_counts().sort_index().to_dict(),
+            "sampled_indices": week_df.index.tolist(),
         }
         meta_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         print(f"✅ {week_name} sauvegardée ({len(week_df)} lignes)\n")
