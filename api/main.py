@@ -1,14 +1,20 @@
+from fastapi import Request, HTTPException
+
+
 from fastapi import Form, Query
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Request
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Request, Security
+from fastapi.security import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse 
+
 from pydantic import BaseModel
 from typing import Optional
 from typing import List, Optional, Dict, Any
 import time
 import uvicorn
 import os
+
 import logging
 import json
 import numpy as np
@@ -35,7 +41,18 @@ except ImportError:
     REDIS_AVAILABLE = False
     redis = None
 
+# Chargement automatique du .env si présent (pour usage local)
+try:
+    from dotenv import load_dotenv
+    dotenv_loaded = load_dotenv()
+    if dotenv_loaded:
+        print("[.env] Variables d'environnement chargées depuis .env")
+    else:
+        print("[.env] Aucun fichier .env trouvé ou déjà chargé.")
+except ImportError:
+    print("[.env] python-dotenv non installé : les variables .env ne seront pas chargées automatiquement.")    
 
+print('API_KEY (os.getenv):', os.getenv('API_KEY'))
 """
 docker compose up -d api
 http://localhost:8000/docs
@@ -65,11 +82,22 @@ REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 # Redis client global
 redis_client = None
 
+
+# Security scheme pour Swagger UI (APIKey dans header)
+api_key_header = APIKeyHeader(name="x-api-key", auto_error=False)
+
 app = FastAPI(
     title="E-Commerce Classification API",
     description="API d'inférence pour la classification e-commerce",
-    version="1.0.0"
+    version="1.0.0",
+    swagger_ui_init_oauth=None,
+    openapi_tags=None,
+    docs_url="/docs",
+    redoc_url=None,
+    openapi_url="/openapi.json",
+    dependencies=[Security(api_key_header)]
 )
+
 
 
 def get_git_commit_light(repo_path: str = None) -> str:
@@ -128,7 +156,28 @@ def get_git_commit_light(repo_path: str = None) -> str:
     return "unknown"
 
 
+# Clé API à charger depuis une variable d'environnement (ou fallback)
+API_KEY = os.getenv("API_KEY", "votre_cle_secrete")
+if API_KEY == "votre_cle_secrete":
+    logger.warning("⚠️  API_KEY non trouvée dans l'environnement, valeur par défaut utilisée !")
+else:
+    logger.info(f"🔑 API_KEY chargée depuis l'environnement : {API_KEY}")
 
+# Middleware global pour vérifier la clé API sur toutes les routes sauf /docs et /openapi.json
+
+@app.middleware("http")
+async def check_api_key(request: Request, call_next):
+    # Autoriser la doc, openapi et /health sans clé
+    if (
+        request.url.path.startswith("/docs")
+        or request.url.path.startswith("/openapi.json")
+        or request.url.path == "/health"
+    ):
+        return await call_next(request)
+    api_key = request.headers.get("x-api-key")
+    if api_key != API_KEY:
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    return await call_next(request)
 
 
 @app.get("/git/commit")
