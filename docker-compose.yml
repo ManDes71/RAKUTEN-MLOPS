@@ -278,6 +278,7 @@ services:
       PYTHONDONTWRITEBYTECODE: 1
       MODELS_DIR: /app/models
       ARTIFACTS_DIR: /app/artifacts
+      API_KEY: ${API_KEY}
     ports:
       - "8000:8000"
     volumes:
@@ -449,5 +450,3 @@ volumes:
   grafana_data:
   alertmanager_data:
   pushgw_data:
-
-
