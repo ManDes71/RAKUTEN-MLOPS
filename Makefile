@@ -1,4 +1,4 @@
-.PHONY: help build up down restart logs clean shell preprocess preprocess-bg predict predict-bg train train-bg test test-bg api api-bg status build-preprocess build-train build-predict build-test build-api
+.PHONY: help build up down restart logs clean shell preprocess preprocess-bg predict predict-bg inference inference-bg train train-bg test test-bg api api-bg status build-preprocess build-train build-predict build-inference build-test build-api
 
 # Variables
 COMPOSE_FILE = docker-compose.yml
@@ -6,6 +6,7 @@ SERVICE_PREPROCESS = preprocess
 SERVICE_TRAIN = train
 SERVICE_TRAIN_GPU = traingpu
 SERVICE_PREDICT = predict
+SERVICE_INFERENCE = inference
 SERVICE_TEST = test
 SERVICE_API = api
 SERVICE_DRIFT_MONITOR = drift-monitor
@@ -48,6 +49,10 @@ build-train: ## Construire uniquement l'image de training
 build-predict: ## Construire uniquement l'image de prédiction
 	@echo "$(GREEN)Construction de l'image de prédiction...$(NC)"
 	docker compose -f $(COMPOSE_FILE) build $(SERVICE_PREDICT)
+
+build-inference: ## Construire uniquement l'image d'inférence
+	@echo "$(GREEN)Construction de l'image d'inférence...$(NC)"
+	docker compose -f $(COMPOSE_FILE) build $(SERVICE_INFERENCE)
 
 build-api: ## Construire uniquement l'image de l'API
 	@echo "$(GREEN)Construction de l'image de l'API...$(NC)"
@@ -108,6 +113,14 @@ predict-gpu: ## Lancer la prédiction GPU (mode interactif)
 predict-gpu-bg: ## Lancer la prédiction GPU en arrière-plan
 	@echo "$(GREEN)Démarrage de la prédiction GPU en arrière-plan...$(NC)"
 	docker compose --profile gpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_PREDICT)
+
+inference: ## Lancer l'inférence (mode interactif)
+	@echo "$(GREEN)Démarrage de l'inférence...$(NC)"
+	docker compose --profile cpu -f $(COMPOSE_FILE) up --build $(SERVICE_INFERENCE)
+
+inference-bg: ## Lancer l'inférence en arrière-plan
+	@echo "$(GREEN)Démarrage de l'inférence en arrière-plan...$(NC)"
+	docker compose --profile cpu -f $(COMPOSE_FILE) up -d --build $(SERVICE_INFERENCE)
 
 test: ## Lancer les tests (mode interactif)
 	@echo "$(GREEN)Démarrage des tests...$(NC)"
@@ -212,6 +225,10 @@ restart-predict: ## Redémarrer le service de prédiction
 	@echo "$(GREEN)Redémarrage du service de prédiction...$(NC)"
 	docker compose -f $(COMPOSE_FILE) restart $(SERVICE_PREDICT)
 
+restart-inference: ## Redémarrer le service d'inférence
+	@echo "$(GREEN)Redémarrage du service d'inférence...$(NC)"
+	docker compose -f $(COMPOSE_FILE) restart $(SERVICE_INFERENCE)
+
 restart-test: ## Redémarrer le service de test
 	@echo "$(GREEN)Redémarrage du service de tset...$(NC)"
 	docker compose -f $(COMPOSE_FILE) restart $(SERVICE_TEST)
@@ -231,6 +248,9 @@ logs-train: ## Afficher les logs du service de training
 
 logs-predict: ## Afficher les logs du service de prédiction
 	docker compose -f $(COMPOSE_FILE) logs -f $(SERVICE_PREDICT)
+
+logs-inference: ## Afficher les logs du service d'inférence
+	docker compose -f $(COMPOSE_FILE) logs -f $(SERVICE_INFERENCE)
 
 logs-test: ## Afficher les logs du service de test
 	docker compose -f $(COMPOSE_FILE) logs -f $(SERVICE_TEST)

@@ -24,42 +24,6 @@ default_args = {
     'retry_delay': timedelta(minutes=5)
 }
 
-def download_data():
-    """Télécharge les nouvelles données et l'historique depuis S3"""
-    s3 = boto3.client('s3', region_name=S3_REGION)
-    os.makedirs(os.path.join(TRAINING_DIR, 'new'), exist_ok=True)
-    os.makedirs(os.path.join(TRAINING_DIR, 'historical'), exist_ok=True)
-    
-    # Télécharger nouvelles données preprocessées
-    response = s3.list_objects_v2(Bucket=S3_BUCKET, Prefix=S3_PREFIX)
-    for obj in response.get('Contents', []):
-        filename = obj['Key'].split('/')[-1]
-        if filename.endswith('.csv') and 'historical' not in obj['Key']:
-            s3.download_file(S3_BUCKET, obj['Key'], os.path.join(TRAINING_DIR, 'new', filename))
-    
-    # Télécharger données historiques
-    s3.download_file(
-        S3_BUCKET,
-        'preprocessed/historical/training_data.csv',
-        os.path.join(TRAINING_DIR, 'historical', 'training_data.csv')
-    )
-    print("Données téléchargées")
-
-def concat_data():
-    """Concatène les nouvelles données avec l'historique"""
-    # Charger historique
-    df_historical = pd.read_csv(os.path.join(TRAINING_DIR, 'historical', 'training_data.csv'))
-    
-    # Charger nouvelles données
-    new_dir = os.path.join(TRAINING_DIR, 'new')
-    new_files = [os.path.join(new_dir, f) for f in os.listdir(new_dir) if f.endswith('.csv')]
-    df_new = pd.concat([pd.read_csv(f) for f in new_files], ignore_index=True)
-    
-    # Concaténer
-    df_combined = pd.concat([df_historical, df_new], ignore_index=True)
-    df_combined.to_csv(os.path.join(TRAINING_DIR, 'combined_data.csv'), index=False)
-    
-    print(f"Données concaténées: {len(df_combined)} lignes")
 
 def compare_models():
     """Compare F1-score du nouveau modèle vs ancien"""
@@ -91,14 +55,38 @@ def compare_models():
         return 'skip_deployment'
 
 def upload_combined_data():
-    """Upload le dataset combiné vers S3 comme nouvel historique"""
+    """Upload le dataset combiné vers S3 comme nouvel historique (accumulation progressive)"""
     s3 = boto3.client('s3', region_name=S3_REGION)
+    
+    print("\n" + "="*60)
+    print("MISE À JOUR DE L'HISTORIQUE SUR S3")
+    print("="*60)
+    
+    combined_path = os.path.join(TRAINING_DIR, 'combined_data.csv')
+    
+    # Vérifier que le fichier existe
+    if not os.path.exists(combined_path):
+        raise FileNotFoundError(f"Fichier combined_data.csv non trouvé: {combined_path}")
+    
+    # Afficher les statistiques avant upload
+    df_combined = pd.read_csv(combined_path)
+    print(f"📊 Dataset à uploader:")
+    print(f"  - Nombre d'échantillons: {len(df_combined)}")
+    print(f"  - Colonnes: {list(df_combined.columns)}")
+    
+    # Upload vers S3 comme nouveau historical.csv
+    s3_key = 'training/historical.csv'
+    print(f"\n📤 Upload vers S3: s3://{S3_BUCKET}/{s3_key}")
+    
     s3.upload_file(
-        os.path.join(TRAINING_DIR, 'combined_data.csv'),
+        combined_path,
         S3_BUCKET,
-        'preprocessed/historical/training_data.csv'
+        s3_key
     )
-    print("Historique mis à jour sur S3")
+    
+    print(f"✅ Historique mis à jour sur S3")
+    print(f"📝 Prochaine exécution utilisera ce fichier (S0 + S1 + ... + Sn + Sn+1)")
+    print("="*60)
 
 with DAG(
     'retraining',
@@ -109,44 +97,32 @@ with DAG(
     catchup=False
 ) as dag:
     
-    # Étape 1: Télécharger les données
-    download = PythonOperator(
-        task_id='download_data',
-        python_callable=download_data
-    )
-    
-    # Étape 2: Concaténer les données
-    concat = PythonOperator(
-        task_id='concat_data',
-        python_callable=concat_data
-    )
-    
-    # Étape 3: Entraîner le modèle
+    # Étape 1: Entraîner le modèle en mode retrain
     train = BashOperator(
         task_id='train_model',
-        bash_command=f'cd {PROJECT_DIR} && make train-gpu',
-        env={'PATH': '/usr/local/bin:/usr/bin:/bin'}
+        bash_command=f'cd {PROJECT_DIR} && docker compose --profile gpu up traingpu',
+        env={'PATH': '/usr/local/bin:/usr/bin:/bin', 'TRAIN_MODE': 'retrain'}
     )
     
-    # Étape 4: Comparer les modèles
+    # Étape 2: Comparer les modèles
     compare = BranchPythonOperator(
         task_id='compare_models',
         python_callable=compare_models
     )
     
-    # Étape 5a: Versioning avec DVC (si modèle validé)
+    # Étape 3a: Versioning avec DVC (si modèle validé)
     dvc_add = BashOperator(
         task_id='version_with_dvc',
-        bash_command=f'cd {PROJECT_DIR} && dvc add models/*.h5 models/*.pkl && dvc push'
+        bash_command=f'cd {PROJECT_DIR} && dvc add models/*.keras models/*.pkl && dvc push'
     )
     
-    # Étape 5b: Skip si modèle pas assez bon
+    # Étape 3b: Skip si modèle pas assez bon
     skip = BashOperator(
         task_id='skip_deployment',
         bash_command='echo "Modèle non validé, pas de déploiement"'
     )
     
-    # Étape 6: Commit Git
+    # Étape 4: Commit Git
     git_commit = BashOperator(
         task_id='git_commit',
         bash_command=f'''
@@ -156,14 +132,9 @@ with DAG(
             git push origin main
         '''
     )
-    
-    # Étape 7: Mettre à jour l'historique sur S3
-    update_historical = PythonOperator(
-        task_id='update_historical',
-        python_callable=upload_combined_data
-    )
+
     
     # Définir l'ordre des tâches
-    download >> concat >> train >> compare
-    compare >> dvc_add >> git_commit >> update_historical
+    train >> compare
+    compare >> dvc_add >> git_commit
     compare >> skip

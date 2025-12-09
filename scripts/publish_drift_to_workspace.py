@@ -25,8 +25,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--workspace", default="artifacts/evidently_workspace", help="Workspace storage directory.")
     parser.add_argument("--project-name", default="rakuten-drift-monitoring", help="Evidently project name.")
     parser.add_argument("--run-description", default=None, help="Optional description added to the workspace run.")
-    parser.add_argument("--baseline-x", default="X_train.pkl")
-    parser.add_argument("--baseline-y", default="y_train.pkl")
+    parser.add_argument("--baseline-x", default="X_ref_balanced.csv")
+    parser.add_argument("--baseline-y", default="y_ref_balanced.csv")
     parser.add_argument("--current-x", default="X_week.csv")
     parser.add_argument("--current-y", default="Y_week.csv")
     parser.add_argument("--metadata-file", default="metadata.json", help="Metadata file in current dir.")
@@ -102,12 +102,11 @@ def main() -> None:
                 import json
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
                 week_name = metadata.get("week_name", "unknown")
-                bias = metadata.get("bias", 0.0) or metadata.get("bias_strength", 0.0)
-                bias_pct = int(bias * 100)
-                if bias_pct == 0:
+                drift_intensity = metadata.get("drift_intensity", 0.0)
+                if drift_intensity == 0:
                     description = f"{week_name.replace('_', ' ').title()} - Baseline (pas de biais)"
                 else:
-                    description = f"{week_name.replace('_', ' ').title()} - Biais {bias_pct}%"
+                    description = f"{week_name.replace('_', ' ').title()} - Biais {drift_intensity}%"
                 LOGGER.info("Description auto-générée : %s", description)
             except Exception as e:
                 LOGGER.warning("Impossible de lire les métadonnées : %s", e)

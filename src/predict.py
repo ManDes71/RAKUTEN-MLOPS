@@ -1,7 +1,7 @@
 from src.features.build_features import TextPreprocessor
 from src.features.build_features import ImagePreprocessor
 import tensorflow as tf
-from tensorflow.keras.applications.vgg16 import preprocess_input
+from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
 from tensorflow.keras.preprocessing.image import img_to_array, load_img
 from tensorflow.keras.preprocessing.sequence import pad_sequences
 import numpy as np
@@ -17,7 +17,7 @@ class Predict:
         self,
         tokenizer,
         lstm,
-        vgg16,
+        cnn_model,
         best_weights,
         mapper,
         filepath,
@@ -25,7 +25,7 @@ class Predict:
     ):
         self.tokenizer = tokenizer
         self.lstm = lstm
-        self.vgg16 = vgg16
+        self.cnn_model = cnn_model
         self.best_weights = best_weights
         self.mapper = mapper
         self.filepath = filepath.as_posix()
@@ -56,9 +56,9 @@ class Predict:
         images = tf.convert_to_tensor(images.tolist(), dtype=tf.float32)
 
         lstm_proba = self.lstm.predict([padded_sequences])
-        vgg16_proba = self.vgg16.predict([images])
+        cnn_proba = self.cnn_model.predict([images])
         concatenate_proba = (
-            self.best_weights[0] * lstm_proba + self.best_weights[1] * vgg16_proba
+            self.best_weights[0] * lstm_proba + self.best_weights[1] * cnn_proba
         )
         final_predictions = np.argmax(concatenate_proba, axis=1)
 
@@ -91,7 +91,7 @@ def main():
     tokenizer = keras.preprocessing.text.tokenizer_from_json(tokenizer_config)
 
     lstm = keras.models.load_model("models/best_lstm_model.keras")
-    vgg16 = keras.models.load_model("models/best_vgg16_model.keras")
+    mobilenetv2 = keras.models.load_model("models/best_mobilenetv2_model.keras")
 
     # best_weights_file = Path("models/best_weights.json")
     # best_weights = json.loads(best_weights_file.read_text(encoding="utf-8"))
@@ -110,7 +110,7 @@ def main():
     predictor = Predict(
         tokenizer=tokenizer,
         lstm=lstm,
-        vgg16=vgg16,
+        cnn_model=mobilenetv2,
         best_weights=best_weights,
         mapper=mapper,
         filepath= args.dataset_path,
