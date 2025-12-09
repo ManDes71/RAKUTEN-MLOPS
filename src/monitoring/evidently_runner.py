@@ -27,8 +27,8 @@ class DriftReportConfig:
     baseline_dir: Path = Path("artifacts")
     current_dir: Path = Path("data/last-week")
     output_dir: Path = Path("artifacts/evidently_reports")
-    baseline_x_name: str = "X_train.pkl"
-    baseline_y_name: str = "y_train.pkl"
+    baseline_x_name: str = "X_ref_balanced.csv"
+    baseline_y_name: str = "y_ref_balanced.csv"
     current_x_name: str = "X_week.csv"
     current_y_name: str = "Y_week.csv"
     metadata_filename: str = "metadata.json"
@@ -87,22 +87,23 @@ class EvidentlyDriftRunner:
         x_path = cfg.baseline_dir / cfg.baseline_x_name
         y_path = cfg.baseline_dir / cfg.baseline_y_name
 
+        logger.info("Chargement des données baseline depuis %s, %s", x_path, y_path)
         if not x_path.exists() or not y_path.exists():
             raise FileNotFoundError(
                 f"Impossible de trouver les fichiers baseline ({x_path}, {y_path})."
             )
 
-        X = pd.read_pickle(x_path)
-        y = pd.read_pickle(y_path)
-        df = X.copy()
-        df[cfg.target_column] = y.squeeze()
+        if x_path.suffix == ".csv":
+            X = pd.read_csv(x_path)
+        else:
+            X = pd.read_pickle(x_path)
 
-        # Nettoyage éventuel des colonnes inutiles
-        for col in cfg.drop_columns:
-            if col in df.columns:
-                df = df.drop(columns=col)
+        if y_path.suffix == ".csv":
+            y = pd.read_csv(y_path)
+        else:
+            y = pd.read_pickle(y_path)
 
-        return df.reset_index(drop=True)
+        return self._preprocess_raw_df(X, y)
 
     def _load_current_df(self) -> pd.DataFrame:
         cfg = self.config
@@ -115,7 +116,9 @@ class EvidentlyDriftRunner:
 
         X = pd.read_csv(x_path)
         y = pd.read_csv(y_path)
+        return self._preprocess_raw_df(X, y)
 
+    def _preprocess_raw_df(self, X: pd.DataFrame, y: pd.DataFrame) -> pd.DataFrame:
         df = X.copy()
         if "designation" in df.columns:
             df["designation"] = df["designation"].fillna("")
@@ -129,12 +132,28 @@ class EvidentlyDriftRunner:
         for col in self.config.drop_columns:
             if col in df.columns:
                 df = df.drop(columns=col)
-
-        df[self.config.target_column] = y[self.config.target_column].values
+                
+        # Drop any remaining "Unnamed" columns (artifacts from CSV save/load)
+        unnamed_cols = [c for c in df.columns if str(c).startswith("Unnamed:")]
+        if unnamed_cols:
+            df = df.drop(columns=unnamed_cols)
+        
+        # Ensure target column is present
+        if self.config.target_column in y.columns:
+            df[self.config.target_column] = y[self.config.target_column].values
+        elif y.shape[1] == 1:
+             df[self.config.target_column] = y.squeeze()
 
         if self.text_preprocessor and "description" in df.columns:
-            logger.info("Prétraitement texte de la semaine courante pour alignement.")
+            logger.info("Prétraitement texte pour alignement.")
             df["description"] = df["description"].apply(self.text_preprocessor.preprocess_text)
+            
+            # Patch: Replace empty strings with a space to avoid ZeroDivisionError in Evidently features
+            # (some features divide by len(text))
+            mask_empty = df["description"].str.len() == 0
+            if mask_empty.any():
+                logger.info("Remplacement de %d chaînes vides par un espace pour éviter les erreurs Evidently.", mask_empty.sum())
+                df.loc[mask_empty, "description"] = " "
 
         return df.reset_index(drop=True)
 

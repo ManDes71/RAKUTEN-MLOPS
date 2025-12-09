@@ -7,6 +7,7 @@ x-shared-volumes: &shared-volumes
   - ./api:/app/api
   - ./mlruns:/app/mlruns
   - ./mlflow.db:/app/mlflow.db
+  - ./src:/app/src
 
 x-default-env: &default-env
   ENV: ${ENV:-dev}
